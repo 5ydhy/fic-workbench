@@ -721,13 +721,20 @@ async function persistOnce(retry) {
 }
 const ficTotalWords = f => f.chapters.reduce((m, c) => m + chWords(c), 0);
 const resetSessionBaseline = () => { sessionStartByFic.clear(); S.fics.forEach(f => sessionStartByFic.set(f.id, ficTotalWords(f))); };
+// Replacing S while a dialog or job holds references to the old fics would make their changes land on objects that are no longer saved, so wait until the screen is idle.
+let _syncRetry = null;
+const syncBlocked = () => !!(_st || ctrl || chatCtrl || fixCtrl || document.querySelector("dialog[open]"));
+// True while f (and c, if given) are still the objects in S; false after another tab's data replaced them.
+const live = (f, c) => !!f && S.fics.includes(f) && (!c || f.chapters.includes(c));
 async function syncFromDisk() {
   if (!DB.db) return;
+  if (syncBlocked()) { clearTimeout(_syncRetry); _syncRetry = setTimeout(() => { if (ready && !conflict) syncFromDisk(); }, 2000); return; }
   try {
     const dr = await DB.get("rev"); if ((dr || 0) <= rev) return;
     await _pq;
     const o = await DB.read(), h = hydrate(o), r = o.r;
-    if (!h || r <= rev || _st || ctrl || chatCtrl || fixCtrl) return;
+    if (!h || r <= rev) return;
+    if (syncBlocked()) { clearTimeout(_syncRetry); _syncRetry = setTimeout(() => { if (ready && !conflict) syncFromDisk(); }, 2000); return; }
     S = h[0]; markSynced(S); saved = h[1]; snaps = h[2]; snapSaved = new Map(h[2]); fxSaved = h[3]; fxDirty.clear(); rev = r; HIST_STACK.clear(); cands = null; chatEdit = null;
     await loadUndo();
     if (!fic()) S.cur = S.fics[0] ? S.fics[0].id : null;
@@ -1042,6 +1049,13 @@ function askText(title, ph, okLabel) {
     d.showModal(); inp.focus();
   });
 }
+// A click whose target is the dialog itself can land on the dialog's own padding, inside the box. Only treat it as "outside" when the point is outside the box.
+function tapOutside(d, e) {
+  if (e.target !== d) return false;
+  if (!e.clientX && !e.clientY) return false;   // keyboard-activated click
+  const r = d.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
 // collect: optional object; any element in extraHtml with data-k="name" has its value copied to collect[name] on close
 function askChoice(title, body, choices, extraHtml = "", collect = null) {
   return new Promise(res => {
@@ -1050,7 +1064,7 @@ function askChoice(title, body, choices, extraHtml = "", collect = null) {
     document.body.appendChild(d);
     let out = null;
     d.querySelectorAll("button[data-v]").forEach(b => b.onclick = () => { out = b.dataset.v; d.close(); });
-    d.addEventListener("click", e => { if (e.target === d) d.close(); });
+    d.addEventListener("click", e => { if (tapOutside(d, e)) d.close(); });
     d.addEventListener("close", () => {
       if (collect) d.querySelectorAll("[data-k]").forEach(el => { collect[el.dataset.k] = el.value; });
       d.remove(); res(out);
@@ -1646,7 +1660,12 @@ function viewWrite(m) {
   $("lastP").onclick = showLastPrompt;
   $("gen").onclick = () => run(c, "gen");
   $("gen1").onclick = () => run(c, "gen", 1);
-  $("atCursor").onclick = () => { const t = $("txt"); if (!t) return; runInsert(c, Math.min(c.text.length, +(t.dataset.caret ?? t.selectionStart))); };
+  // The caret is saved when the editor loses focus. If the editor was never focused since it was drawn, selectionStart is usually 0, so use the end of the chapter instead of the top.
+  $("atCursor").onclick = () => {
+    const t = $("txt"); if (!t) return;
+    const pos = t.dataset.caret != null ? +t.dataset.caret : document.activeElement === t ? t.selectionStart : c.text.length;
+    runInsert(c, Math.min(c.text.length, Number.isFinite(pos) ? pos : c.text.length));
+  };
   $("fresh").onclick = async () => {
     if (ctrl) return setStatus("Already generating. Stop it first.");
     if (!c.text.trim()) return run(c, "gen");
@@ -2005,6 +2024,7 @@ async function tidyBible(f) {
   const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}BIBLE ENTRIES:\n${list}TASK: Propose cleanups. Return ONLY a JSON array with no prose and no code fences. Each item has:\n- "action": "merge", "rewrite", "remove" or "flag"\n- "name": for rewrite, remove and flag, exactly the existing entry's name\n- "names": for merge, the exact names of the two or more entries that are the same character, place or thing\n- for merge, also "name" (final name), "type" (one of ${TYPES.join(", ")}) and "aliases" (comma-separated, optional)\n- "text": for merge and rewrite, the full new text\n- "reason": under 14 words\nRules: merge only entries that clearly describe the same subject. A rewrite must keep every fact, only removing repetition, contradictions inside the entry, and filler; keep it terse. Use remove only when an entry's content is fully covered by another entry. Use flag for entries too vague or thin to help the writer, or whose facts conflict with another entry. At most 15 items. If everything is fine, return [].`;
   const cg = await costGate(model, estTok(system) + estTok(user), 5000, 1, "This bible tidy");
   if (!cg.ok) return;
+  if (!live(f)) return setStatus("This fic was updated from another tab. Try again.");
   fixCtrl = new AbortController();
   setStatus(`Checking ${nUsed} bible entries (${model.split("/").pop()})${cg.txt}`, "persist", { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() });
   try {
@@ -2052,6 +2072,7 @@ async function suggestBible(f, c) {
   const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bible || "(empty)"}\n\nCHAPTER "${c.title}":\n${body}\n\nTASK: Propose bible changes based on this chapter. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated, optional\n- "text": 1 to 3 concrete sentences; for an update, the full replacement text for that entry\n- "reason": under 12 words\nRules: include only facts established in the chapter text and never invent. Do not repeat facts already in the bible. Prefer a few useful items, at most 8. New named characters, new rules or abilities, changed relationships or status, and new places qualify. If nothing qualifies, return [].`;
   const cg = await costGate(model, estTok(system) + estTok(user), 800, 1, "This bible scan");
   if (!cg.ok) return;
+  if (!live(f, c)) return setStatus("This fic was updated from another tab. Try again.");
   fixCtrl = new AbortController();
   setStatus(`Scanning "${c.title}" for bible updates (${model.split("/").pop()})${cg.txt}`, "persist", { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() });
   try {
@@ -2650,6 +2671,7 @@ async function buildMemory(f, o) {
   if (o.bible) { const rj = o.resume ? jobCache.get(f.id) : null; parts.push(memEstimate(o.chs, needSum, "bible", rj && rj.sig === batchSig(packBatches(o.chs, SUM_IN)) ? jobLeft(rj) : null)); }
   if (o.ps) parts.push(memEstimate(o.chs, needSum, "ps"));
   const cg = await costGate(model, parts.reduce((n, p) => n + p.inTok, 0), parts.reduce((n, p) => n + p.outTok, 0), 1, "Building memory"); if (!cg.ok) return;
+  if (!live(f) || o.chs.some(c => !f.chapters.includes(c))) return setStatus("This fic was updated from another tab. Open Build from chapters again.");
   const stop = { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() }, report = [];
   let stopped = false;
   try {
@@ -2801,7 +2823,7 @@ function showHist(c, msg) {
   let d = $("histSheet");
   if (!d) {
     d = document.createElement("dialog"); d.id = "histSheet"; d.className = "sheet"; d.setAttribute("aria-label", "Version history");
-    d.addEventListener("click", e => { if (e.target === d) d.close(); });
+    d.addEventListener("click", e => { if (tapOutside(d, e)) d.close(); });
     d.addEventListener("close", () => d.remove());
     document.body.appendChild(d); d.showModal();
   }
@@ -3046,7 +3068,7 @@ async function runSelection(c, start, end, mode) {
   const user = `CONTEXT BEFORE SELECTION:\n${preCtx || "(start of chapter)"}\n\nSELECTED PASSAGE TO TRANSFORM:\n${selText}\n\nCONTEXT AFTER SELECTION:\n${postCtx || "(end of chapter)"}\n\nTASK: ${directives[mode]}\nOutput ONLY the replacement text for the SELECTED PASSAGE, with no preamble, quotes, or commentary. Match the surrounding tense, POV, and seamlessly bridge the before/after context.`;
   const maxTok = Math.max(1500, Math.round(estTok(selText) * 3));
   { const cg = await costGate(model, estTok(ctx.system) + estTok(user), Math.round(estTok(selText) * 1.5), 1, "This rewrite"); if (!cg.ok) return; }
-  if (c.text.slice(start, end) !== selText) return setStatus("The text changed before sending, so nothing was rewritten. Select it again.");
+  if (!live(f, c) || c.text.slice(start, end) !== selText) return setStatus("The text changed before sending, so nothing was rewritten. Select it again.");
   const origText = c.text, pre = c.text.slice(0, start), post = c.text.slice(end);
   snapshot(c, "Before selection " + mode); pushUndo(c.id, origText);
   if ($("selBar")) $("selBar").hidden = true;
@@ -3205,9 +3227,12 @@ function normalize(d) {
   return [d, sm];
 }
 
-const CTX_SIZES = { standard: [12000, 6000, 6000, 60000], large: [60000, 20000, 30000, 200000], max: [250000, 60000, 150000, 600000] };
-let CH_WINDOW, BIBLE_CAP, SUM_CAP, SUM_IN;
-const applyCaps = () => { [CH_WINDOW, BIBLE_CAP, SUM_CAP, SUM_IN] = CTX_SIZES[S.settings.ctx] || CTX_SIZES.standard; };
+const CTX_SIZES = { standard: [12000, 6000, 6000], large: [60000, 20000, 30000], max: [250000, 60000, 150000] };
+// Chunk size for summaries and Bible reads. These go to the chat model, which may have a small context window, so it no longer
+// grows with the writing context size. Keeping it fixed also keeps saved Bible drafts valid when the context size changes.
+const SUM_IN = 60000;
+let CH_WINDOW, BIBLE_CAP, SUM_CAP;
+const applyCaps = () => { [CH_WINDOW, BIBLE_CAP, SUM_CAP] = CTX_SIZES[S.settings.ctx] || CTX_SIZES.standard; };
 const STOP = new Set(["the", "lady", "lord", "sir", "mrs", "miss", "dame", "king", "queen", "prince", "princess", "captain", "professor", "doctor", "old", "young", "little", "big"]);
 function terms(e, cs = false) {
   const norm = s => cs ? (s || "").trim() : (s || "").trim().toLowerCase();
@@ -3351,7 +3376,7 @@ async function run(c, mode, nOverride, regen) {
   let costTxt = "";
   if (mode === "gen") {
     const cg = await costGate(model, inTok, outEst, n, "This generation"); if (!cg.ok) return; costTxt = cg.txt;
-    if (c.text !== startText || ctrl || fixCtrl) { setStatus("The chapter changed before sending, so nothing was generated. Try again."); return; }
+    if (!live(f, c) || c.text !== startText || ctrl || fixCtrl) { setStatus("The chapter changed before sending, so nothing was generated. Try again."); return; }
     // Only now is it safe to change the chapter.
     if (regen) {
       snapshot(c, regen.why || "Before regenerate"); pushUndo(c.id, startText);
@@ -3360,7 +3385,7 @@ async function run(c, mode, nOverride, regen) {
     } else if (n === 1) { snapshot(c, "Before generate"); pushUndo(c.id, c.text); }
   }
   if (mode === "sum") { const cg = await costGate(model, inTok, 300, 1, "This summary"); if (!cg.ok) return; costTxt = cg.txt; if (ctrl || fixCtrl) { setStatus("Already generating. Stop it first."); return; } }
-  if (mode === "gen" && n > 1) return runN(c, model, key, mkMsgs(model, system, parts, user), inTok, maxTok, temp, n, costTxt);
+  if (mode === "gen" && n > 1) return runN(c, model, key, mkMsgs(model, system, parts, user), inTok, maxTok, temp, n, costTxt, regen ? { text: startText, keep } : null);
   ctrl = new AbortController(); runCh = c.id;
   syncBusy(c.id);
   setStatus((mode === "sum" ? `Summarizing (${model.split("/").pop()})` : "Writing") + `... (~${inTok.toLocaleString()} tokens in${costTxt}` + (ctx && ctx.unsum ? `; ${ctx.unsum} earlier chapter(s) have no summary` : "") + (ctx && ctx.dropped ? `; ${ctx.dropped} bible entries skipped by the cap` : "") + ")", "persist");
@@ -3390,7 +3415,11 @@ async function run(c, mode, nOverride, regen) {
     if (mode === "sum") { c.summary = out.trim(); setStatus(finish === "length" ? "Summary hit the token limit; saved anyway." : "Summary saved in Chapters."); }
     else setStatus((finish === "length" ? "Hit the token limit mid-output. " : "Done. ") + words(out).toLocaleString() + " words added.", "info", undoAct());
   } catch (e) {
-    const ab = e.name === "AbortError"; setStatus(ab ? "Stopped." : "Error: " + e.message, ab ? "info" : "err", undoAct());
+    const ab = e.name === "AbortError";
+    // A regenerate cleared text before sending. If nothing new arrived, put the old text back instead of leaving the chapter cut.
+    if (mode === "gen" && regen && !out.trim() && c.text === keep && restoreRegen(c, startText)) {
+      setStatus((ab ? "Stopped." : "Error: " + e.message) + " Your previous text was restored.", ab ? "info" : "err");
+    } else setStatus(ab ? "Stopped." : "Error: " + e.message, ab ? "info" : "err", undoAct());
   } finally {
     save(true); ctrl = null; runCh = null; renderHeader();
     const t = $("txt"), p = $("txtPreview");
@@ -3408,7 +3437,14 @@ async function run(c, mode, nOverride, regen) {
   }
 }
 
-const ficMd = f => `# ${f.title}\n\n` + (f.premise ? `> **Premise:** ${f.premise.replace(/\n/g, "\n> ")}\n\n` : "") + f.chapters.map(c => `## ${c.title}\n\n${c.text.trim()}\n\n`).join("");
+// Undo a regenerate's clear: restore the text and drop the undo entry pushed for it.
+function restoreRegen(c, text) {
+  c.text = text;
+  const st = getStack(c.id); if (st.undo[st.undo.length - 1] === text) st.undo.pop();
+  save(true); paintEditor(c); syncBusy(c.id);
+  return true;
+}
+const ficMd = f =>`# ${f.title}\n\n` + (f.premise ? `> **Premise:** ${f.premise.replace(/\n/g, "\n> ")}\n\n` : "") + f.chapters.map(c => `## ${c.title}\n\n${c.text.trim()}\n\n`).join("");
 function dlState(prefix) {
   S.settings.lastExport = Date.now(); S.settings.lastExportWords = totalAllWords(); try { save(); } catch (e) {}
   download(new Blob([stateJson()], { type: "application/json" }), prefix + bkStamp() + ".json");
@@ -3532,7 +3568,7 @@ async function runInsert(c, pos) {
   const maxTok = Math.round(want * 2) + (S.settings.think === "high" ? 6000 : 2500);
   const cg = await costGate(model, estTok(ctx.system) + estTok(user), Math.round(want * 1.45), 1, "This insertion");
   if (!cg.ok) return;
-  if (c.text !== P.before + P.after || ctrl || fixCtrl) return setStatus("The chapter changed before sending, so nothing was inserted. Try again.");
+  if (!live(f, c) || c.text !== P.before + P.after || ctrl || fixCtrl) return setStatus("The chapter changed before sending, so nothing was inserted. Try again.");
   const origText = c.text;
   snapshot(c, "Before insert at cursor"); pushUndo(c.id, origText);
   ctrl = new AbortController(); runCh = c.id; syncBusy(c.id);
@@ -3790,7 +3826,7 @@ function useCand(i) {
   cands = null; save(true); paintEditor(c); syncBusy(c.id); drawCands();
   setStatus("Inserted option " + (i + 1) + ".", "info", { label: "Undo", fn: () => undoGen(c) });
 }
-async function runN(c, model, key, messages, inTok, maxTok, temp, n, costTxt = "") {
+async function runN(c, model, key, messages, inTok, maxTok, temp, n, costTxt = "", restore = null) {
   ctrl = new AbortController(); runCh = c.id; syncBusy(c.id);
   const outs = Array(n).fill(""), fin = [];
   cands = { id: c.id, items: outs, busy: true }; drawCands();
@@ -3810,8 +3846,9 @@ async function runN(c, model, key, messages, inTok, maxTok, temp, n, costTxt = "
   renderHeader();
   const t = $("txt"); if (t) { syncBusy(t.dataset.c); updCtx(); }
   drawCands();
-  if (aborted) setStatus(got.length ? "Stopped. Partial options kept below." : "Stopped.");
-  else if (!got.length) setStatus("Error: " + (bad ? bad.reason.message : "the model returned no text."), "err");
+  const back = !got.length && restore && c.text === restore.keep && restoreRegen(c, restore.text) ? " Your previous text was restored." : "";
+  if (aborted) setStatus(got.length ? "Stopped. Partial options kept below." : "Stopped." + back);
+  else if (!got.length) setStatus("Error: " + (bad ? bad.reason.message : "the model returned no text.") + back, "err");
   else setStatus("Done. Pick an option below." + (bad ? " Some requests failed." : "") + (fin.includes("length") ? " Some hit the token limit." : ""));
 }
 
