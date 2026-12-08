@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://api.tokenreply.com; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LNI7zpmkzoTN6hQiI4fy3gvvetHR4NzjSSuXlifGPgs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://api.tokenreply.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -11,7 +11,6 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fic Workbench">
 <style>
 :root{--bg:#faf9f5;--panel:#fff;--ink:#141413;--mute:#63625c;--line:#e6e3d8;--soft:#f0eee6;--acc:#c6613f;--accink:#fff;--accbtn:#b3562f;--acctx:#a8502f;--warn:#b3261e;--write:color-mix(in srgb,var(--bg) 92%,#000);--r:12px;--ff:Georgia,'Iowan Old Style',serif;color-scheme:light}
@@ -215,6 +214,16 @@ textarea.prose[readonly]{animation:genglow 1.4s ease-in-out infinite}
 @keyframes genglow{0%,100%{box-shadow:0 2px 0 0 color-mix(in srgb,var(--acc) 20%,transparent)}50%{box-shadow:0 2px 0 0 var(--acc)}}
 @media (prefers-reduced-motion:reduce){.cmd.busy::before{animation:none;background-size:100% 100%;opacity:.6}.dots i,textarea.prose[readonly]{animation:none}}
 @media (pointer:coarse){.prose{font-size:max(16px,var(--fs,17px))}}
+#conflictBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--warn);color:#fff;font-size:14px;line-height:1.4}
+#conflictBar span:first-child{flex:1 1 220px}
+#conflictBar button.g{color:#fff;border-color:#fff;background:none}
+#conflictBar button.b{background:#fff;color:#b3261e}
+@media (max-width:480px){#headStats .sess{display:none}}
+/* Typing on a phone: hide the nav and the panel extras so the keyboard leaves room for the chapter. Selection actions and Generate stay. */
+@media (max-width:700px) and (pointer:coarse){body.typing nav,body.typing .cmd-top,body.typing .tune-drawer,body.typing #ins{display:none!important}}
+#jobBar{display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 12px;background:var(--soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:14px}
+#jobBar .dots{margin-right:0;color:var(--acc)}
+#jobBar button{min-height:40px;padding:4px 14px;border-radius:99px;background:var(--panel)}
 </style>
 </head>
 <body>
@@ -444,7 +453,7 @@ function migrateSettings(st) {
   delete st.baseUrl; delete st.other;
   if (st.prov !== "tr") st.prov = "or";
   if (!st.chatModel || DEAD_MODELS.has(st.chatModel)) st.chatModel = defChatFor(st.prov);
-  if (st.model && DEAD_MODELS.has(st.model)) st.model = "anthropic/claude-sonnet-4.6";
+  if (st.model && DEAD_MODELS.has(st.model)) st.model = defMainFor(st.prov);
   if (st.models) {
     const cleaned = st.models.split("\n").map(x => x.trim()).filter(x => x && !DEAD_MODELS.has(x));
     st.models = (cleaned.length ? cleaned : defModelsFor(st.prov)).join("\n");
@@ -458,8 +467,8 @@ function migrateSettings(st) {
   const a = st.alt;
   if (typeof a.key !== "string") a.key = "";
   if (typeof a.models !== "string" || !a.models.trim()) a.models = defModelsFor(op).join("\n");
-  if (!a.model) a.model = defMainFor(op);
-  if (!a.chatModel) a.chatModel = defChatFor(op);
+  if (!a.model || DEAD_MODELS.has(a.model)) a.model = defMainFor(op);
+  if (!a.chatModel || DEAD_MODELS.has(a.chatModel)) a.chatModel = defChatFor(op);
   return st;
 }
 function load() {
@@ -472,10 +481,14 @@ function load() {
 }
 
 let _st = null, ready = false, chQ = "", rev = 0, conflict = false, saved = new Map(), snaps = new Map(), snapSaved = new Map(), fxSaved = new Set();
+// Version history is loaded per chapter on demand, not at startup. snapLoaded = chapters whose snaps/snapSaved entries reflect disk;
+// snapBase = chapter text as last read from disk, so the auto checkpoint can skip chapters this tab hasn't changed without loading them.
+let snapLoaded = new Set(), snapBase = new Map();
 const fxDirty = new Set(), dirtyFx = f => { if (f && f.id) fxDirty.add(f.id); };
 const DB = {
   db: null,
-  read() { return new Promise((ok, no) => { try {
+  // snapIds: which chapters' snapshots to read along with the state (only those already loaded in this tab).
+  read(snapIds) { return new Promise((ok, no) => { try {
     const t = DB.db.transaction("kv"), st = t.objectStore("kv"), out = { t: {}, s: {}, x: {} }, gs = st.get("state"), gr = st.get("rev");
     gs.onsuccess = () => {
       out.d = gs.result;
@@ -483,7 +496,7 @@ const DB = {
         st.get("fx:" + f.id).onsuccess = e => { if (e.target.result) out.x[f.id] = e.target.result; };
         f.chapters.forEach(c => {
           st.get("ct:" + c.id).onsuccess = e => { out.t[c.id] = e.target.result; };
-          st.get("sn:" + c.id).onsuccess = e => { out.s[c.id] = e.target.result; };
+          if (snapIds && snapIds.has(c.id)) st.get("sn:" + c.id).onsuccess = e => { out.s[c.id] = e.target.result; };
         });
       });
     };
@@ -494,7 +507,7 @@ const DB = {
     const t = DB.db.transaction("kv", "readwrite"), st = t.objectStore("kv"), g = st.get("rev"); let stale = false;
     g.onsuccess = () => {
       if ((g.result || 0) !== mine) { stale = true; return; }
-      st.put(core, "state");
+      if (core) st.put(core, "state");
       op.puts.forEach(([id, x]) => st.put(x, "ct:" + id));
       op.sputs.forEach(([id, a]) => a.length ? st.put(a, "sn:" + id) : st.delete("sn:" + id));
       op.dels.forEach(id => { st.delete("ct:" + id); st.delete("sn:" + id); });
@@ -507,8 +520,43 @@ const DB = {
   open() { return new Promise(res => { try { const r = indexedDB.open("ficWorkbench", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => { DB.db = r.result; DB.db.onversionchange = () => { try { DB.db.close(); } catch (e) {} }; res(true); }; r.onerror = r.onblocked = () => res(false); } catch (e) { res(false); } }); },
   get(k) { return new Promise((ok, no) => { try { const q = DB.db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); } catch (e) { no(e); } }); },
   del(k) { return new Promise((ok, no) => { try { const t = DB.db.transaction("kv", "readwrite"); t.objectStore("kv").delete(k); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); } catch (e) { no(e); } }); },
-  set(k, v) { return new Promise((ok, no) => { try { const t = DB.db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); } catch (e) { no(e); } }); }
+  set(k, v) { return new Promise((ok, no) => { try { const t = DB.db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); } catch (e) { no(e); } }); },
+  // Every record whose key starts with p, in one transaction: Map(key without prefix -> value).
+  prefix(p) { return new Promise((ok, no) => { try {
+    const st = DB.db.transaction("kv").objectStore("kv"), r = IDBKeyRange.bound(p, p + "￿"), qk = st.getAllKeys(r), qv = st.getAll(r);
+    qv.onsuccess = () => { const out = new Map(); qk.result.forEach((k, i) => out.set(String(k).slice(p.length), qv.result[i])); ok(out); };
+    qv.onerror = () => no(qv.error);
+  } catch (e) { no(e); } }); }
 };
+// Version history on demand. Snapshots taken for a chapter that isn't loaded yet wait in snapPend and are added once its history arrives.
+const snapWait = new Map(), snapPend = new Map();
+function adoptSnaps(id, a) {
+  if (snapLoaded.has(id)) return;
+  if (Array.isArray(a) && a.length) { snaps.set(id, a); snapSaved.set(id, a); }
+  snapLoaded.add(id);
+  const p = snapPend.get(id); if (!p) return;
+  snapPend.delete(id);
+  let cur = snaps.get(id) || [], changed = false;
+  p.forEach(x => { const n = snapAppend(cur, x); if (n) { cur = n; changed = true; } });
+  if (changed) { snaps.set(id, cur); save(true); }
+}
+function ensureSnaps(id) {
+  if (!DB.db || snapLoaded.has(id)) return Promise.resolve();
+  if (!snapWait.has(id)) snapWait.set(id, DB.get("sn:" + id).then(a => adoptSnaps(id, a), () => {}).finally(() => snapWait.delete(id)));
+  return snapWait.get(id);
+}
+// Backups need every chapter's history: one read for all of it.
+async function loadAllSnaps() {
+  if (!DB.db || S.fics.every(f => f.chapters.every(c => snapLoaded.has(c.id)))) return;
+  const all = await DB.prefix("sn:");
+  S.fics.forEach(f => f.chapters.forEach(c => adoptSnaps(c.id, all.get(c.id))));
+}
+// After reading state from disk: the snapshots that came with it (for the given ids) become this tab's copy.
+function resetSnaps(h, ids) {
+  snaps = h[2]; snapSaved = new Map(h[2]); snapBase = new Map(h[1]);
+  const live = new Set(); h[0].fics.forEach(f => f.chapters.forEach(c => live.add(c.id)));
+  snapLoaded = new Set([...ids].filter(id => live.has(id)));
+}
 DB.putMany = ops => new Promise((ok, no) => { try {
   const t = DB.db.transaction("kv", "readwrite"), st = t.objectStore("kv");
   ops.forEach(([k, v]) => v == null ? st.delete(k) : st.put(v, k));
@@ -542,8 +590,9 @@ async function persistUndo() {
 async function loadUndo() {
   if (!DB.db) return;
   undoSaved.clear();
+  let all; try { all = await DB.prefix("un:"); } catch (e) { return; }
   for (const f of S.fics) for (const c of f.chapters) {
-    let v; try { v = await DB.get("un:" + c.id); } catch (e) { continue; }
+    const v = all.get(c.id);
     if (!v || !Array.isArray(v.u) || !Array.isArray(v.r)) continue;
     const u = v.u.filter(x => typeof x === "string").slice(-15), r = v.r.filter(x => typeof x === "string").slice(-15);
     if (!u.length && !r.length) continue;
@@ -572,16 +621,20 @@ const fxOf = f => {
   return { chat: f.chat, cx, src: f.sources || [] };
 };
 const bc = "BroadcastChannel" in self ? new BroadcastChannel("ficWorkbench") : null;
-let _pq = Promise.resolve();
-function persist() { return (_pq = _pq.then(doPersist)); }
+let _pq = Promise.resolve(), persistsPending = 0;
+// persistsPending: saves queued or running. A sync from another tab must not replace S under one of them (it would drop this tab's edit).
+function persist() { persistsPending++; return (_pq = _pq.then(doPersist).finally(() => { persistsPending--; })); }
 /* ---------- Cross-tab merge ---------- */
 // A commit is refused when another tab saved first. Before locking this tab, try a three-way merge with what is on disk:
 // base = what this tab last synced, mine = memory, theirs = disk. Anything both sides changed stays a conflict (the old lock-and-export path).
 const coreOf = St => ({ ...St, split: true, fics: St.fics.map(f => ({ ...f, chat: [], sources: [], chapters: f.chapters.map(({ text, lastChatText, rejected, ...rest }) => ({ ...rest, text: "" })) })) });
-const VIEW_SETTINGS = ["chatCh", "chatAll", "chatSrc"], BK_SETTINGS = ["backupNag", "lastExport", "lastExportWords"];
+// Per-tab tuning: changing these in two tabs is not a real conflict, so they are left out of the signature and this tab's values are kept on merge.
+const VIEW_SETTINGS = ["chatCh", "chatAll", "chatSrc", "temp", "chatTemp", "len", "n", "think", "chatThink", "ctx"], BK_SETTINGS = ["backupNag", "lastExport", "lastExportWords"];
+// Per-chapter fields that are scratch state (the instruction box, when chat last replied), handled the same way.
+const VIEW_CH_FIELDS = ["ins", "lastChatAt"];
 // Signature of everything except chapter text and chat, ignoring per-tab view state and backup bookkeeping.
 function structSig(core) {
-  const c = { ...core, cur: null, settings: { ...core.settings }, fics: core.fics.map(f => ({ ...f, ch: null })) };
+  const c = { ...core, cur: null, settings: { ...core.settings }, fics: core.fics.map(f => ({ ...f, ch: null, chapters: f.chapters.map(ch => { const o = { ...ch }; VIEW_CH_FIELDS.forEach(k => delete o[k]); return o; }) })) };
   VIEW_SETTINGS.concat(BK_SETTINGS).forEach(k => delete c.settings[k]);
   return JSON.stringify(c);
 }
@@ -596,7 +649,7 @@ const FALLBACK_STAGES = [["", f => f], ["rejected suggestions", noRej], ["chat o
 function markSynced(St) { baseSig = structSig(coreOf(St)); fxBase.clear(); St.fics.forEach(f => fxBase.set(f.id, fxHash(f))); }
 async function mergeStale() {
   let o, h;
-  try { o = await DB.read(); h = hydrate(o); } catch (e) { return false; }
+  try { o = await DB.read(snapLoaded); h = hydrate(o); } catch (e) { return false; }
   if (!h || baseSig == null || !(o.r > rev)) return false;
   const [D, dTexts, dSnaps, dFxIds] = h;
   const mineSig = structSig(coreOf(S)), diskSig = structSig(coreOf(D));
@@ -646,18 +699,33 @@ async function mergeStale() {
     D.cur = diskF.has(old.cur) ? old.cur : (diskF.has(D.cur) ? D.cur : (D.fics[0] ? D.fics[0].id : null));
     D.fics.forEach(f => { const sf = mineF.get(f.id); if (sf && f.chapters.some(c => c.id === sf.ch)) f.ch = sf.ch; });
     VIEW_SETTINGS.forEach(k => { if (k in old.settings) D.settings[k] = old.settings[k]; });
+    D.fics.forEach(f => f.chapters.forEach(c => { const m = mineC.get(c.id); if (m) VIEW_CH_FIELDS.forEach(k => { if (k in m) c[k] = m[k]; }); }));
     if (old.settings.backupNag) D.settings.backupNag = Math.max(D.settings.backupNag || 0, old.settings.backupNag);
     if ((old.settings.lastExport || 0) > (D.settings.lastExport || 0)) { D.settings.lastExport = old.settings.lastExport; D.settings.lastExportWords = old.settings.lastExportWords; }
     fxDirty.forEach(id => { if (!diskF.has(id)) fxDirty.delete(id); });
     S = D; cands = null; chatEdit = null; redraw = true;
   }
   snapTake.forEach(([id, ds]) => { if (ds) snaps.set(id, ds); else snaps.delete(id); });
-  saved = new Map(dTexts); snapSaved = new Map(dSnaps); fxSaved = new Set(dFxIds); rev = o.r;
+  saved = new Map(dTexts); snapSaved = new Map(dSnaps); snapBase = new Map(dTexts); fxSaved = new Set(dFxIds); rev = o.r;
   baseSig = diskSig; fxBase.clear(); dHash.forEach((v, k) => fxBase.set(k, v));
   if (redraw) render();
   return true;
 }
+let lastCoreJson = null, lastCoreRev = -1;   // the core record this tab last wrote, and the rev it was written at
 async function doPersist() { return persistOnce(false); }
+// Once another tab's save conflicts with this one, this tab stops saving. Say so with a banner that can't be dismissed,
+// and make the chapter editor read-only so nobody keeps typing into a tab that will lose the text.
+function showConflict() {
+  document.body.classList.add("conflict");
+  if (!$("conflictBar")) {
+    const b = document.createElement("div"); b.id = "conflictBar"; b.setAttribute("role", "alert");
+    b.innerHTML = `<span>Another tab saved conflicting changes, so <b>this tab is no longer saving</b>. Export a backup to keep your edits here, then reload.</span><span class="row" style="margin:0;flex-wrap:nowrap"><button type="button" class="g" data-x="ex">Export JSON</button><button type="button" class="b" data-x="rl">Reload</button></span>`;
+    b.querySelector('[data-x="ex"]').onclick = () => dlState("fic-workbench-unsaved-tab-");
+    b.querySelector('[data-x="rl"]').onclick = () => location.reload();
+    document.body.prepend(b);
+  }
+  const t = $("txt"); if (t) t.readOnly = true;
+}
 // Delete everything. The store is emptied in a transaction we wait for (so a reload can never bring the data back), then the database itself is removed on a best-effort basis.
 async function wipeAll() {
   const was = [ready, conflict];
@@ -690,8 +758,11 @@ async function persistOnce(retry) {
       S.fics.forEach(f => { fids.add(f.id); if (fxDirty.has(f.id) || !fxSaved.has(f.id)) xputs.push([f.id, fxOf(f)]); });
       fxSaved.forEach(id => { if (!fids.has(id)) xdels.push(id); });
       sentFx = xputs.map(([id]) => id); sentFx.forEach(id => fxDirty.delete(id));
-      const core = coreOf(S), sig = structSig(core), fxNow = new Map(xputs.map(([id, x]) => [id, hashStr(JSON.stringify(x))]));
-      if (await DB.commit(core, rev, { puts, dels, sputs, xputs, xdels })) {
+      // Typing in a chapter only changes its text, so the core record is compared as one string and rewritten only when it changed.
+      const core = coreOf(S), coreJson = JSON.stringify(core), coreSame = coreJson === lastCoreJson && lastCoreRev === rev;
+      const sig = coreSame ? baseSig : structSig(core), fxNow = new Map(xputs.map(([id, x]) => [id, hashStr(JSON.stringify(x))]));
+      if (await DB.commit(coreSame ? null : core, rev, { puts, dels, sputs, xputs, xdels })) {
+        lastCoreJson = coreJson; lastCoreRev = rev + 1;
         rev++; try { scheduleAutoBackup(); } catch (e) {}
         puts.forEach(([id, x]) => saved.set(id, x));
         sputs.forEach(([id, a]) => a.length ? snapSaved.set(id, a) : snapSaved.delete(id));
@@ -704,7 +775,7 @@ async function persistOnce(retry) {
       else {
         sentFx.forEach(id => fxDirty.add(id)); sentFx = [];
         if (!retry && await mergeStale()) { setStatus("Merged changes from another tab."); return persistOnce(true); }
-        conflict = true; setStatus("Another tab saved changes that conflict with yours, so this tab can no longer save. Use Export JSON in Settings to keep your edits, then reload.", "persist", { label: "Reload", fn: () => location.reload() });
+        conflict = true; showConflict();
       }
       if (!conflict) { try { await persistUndo(); } catch (e) {} }
     } else {
@@ -723,7 +794,7 @@ const ficTotalWords = f => f.chapters.reduce((m, c) => m + chWords(c), 0);
 const resetSessionBaseline = () => { sessionStartByFic.clear(); S.fics.forEach(f => sessionStartByFic.set(f.id, ficTotalWords(f))); };
 // Replacing S while a dialog or job holds references to the old fics would make their changes land on objects that are no longer saved, so wait until the screen is idle.
 let _syncRetry = null;
-const syncBlocked = () => !!(_st || ctrl || chatCtrl || fixCtrl || document.querySelector("dialog[open]"));
+const syncBlocked = () => !!(_st || persistsPending || ctrl || chatCtrl || fixCtrl || document.querySelector("dialog[open]"));
 // True while f (and c, if given) are still the objects in S; false after another tab's data replaced them.
 const live = (f, c) => !!f && S.fics.includes(f) && (!c || f.chapters.includes(c));
 async function syncFromDisk() {
@@ -732,10 +803,10 @@ async function syncFromDisk() {
   try {
     const dr = await DB.get("rev"); if ((dr || 0) <= rev) return;
     await _pq;
-    const o = await DB.read(), h = hydrate(o), r = o.r;
+    const o = await DB.read(snapLoaded), h = hydrate(o), r = o.r;
     if (!h || r <= rev) return;
     if (syncBlocked()) { clearTimeout(_syncRetry); _syncRetry = setTimeout(() => { if (ready && !conflict) syncFromDisk(); }, 2000); return; }
-    S = h[0]; markSynced(S); saved = h[1]; snaps = h[2]; snapSaved = new Map(h[2]); fxSaved = h[3]; fxDirty.clear(); rev = r; HIST_STACK.clear(); cands = null; chatEdit = null;
+    S = h[0]; markSynced(S); saved = h[1]; resetSnaps(h, snapLoaded); fxSaved = h[3]; fxDirty.clear(); rev = r; HIST_STACK.clear(); cands = null; chatEdit = null;
     await loadUndo();
     if (!fic()) S.cur = S.fics[0] ? S.fics[0].id : null;
     render();
@@ -756,7 +827,7 @@ async function boot() {
   if (await DB.open()) {
     try { navigator.storage?.persist?.(); } catch (e) {}
     let d;
-    try { const o = await DB.read(), h = hydrate(o); rev = o.r; if (h) { d = h[0]; saved = h[1]; snaps = h[2]; snapSaved = new Map(h[2]); fxSaved = h[3]; markSynced(d); } }
+    try { const o = await DB.read(new Set()), h = hydrate(o); rev = o.r; if (h) { d = h[0]; saved = h[1]; resetSnaps(h, []); fxSaved = h[3]; markSynced(d); } }
     catch (e) { setStatus("Could not read saved data, so changes will not be saved. Reload to retry.", "err"); render(); return; }
     if (d && d.fics) { d.settings = migrateSettings(Object.assign({}, S.settings, d.settings || {})); S = d; }
     else if (S.fics.length) { try { await DB.set("state", S); localStorage.removeItem(KEY); } catch (e) { DB.db = null; } }
@@ -793,15 +864,17 @@ function backupNudge() {
   const when = !lastBk ? "You haven't backed up yet." : days >= BACKUP_DAYS ? "Your last backup was " + days + " days ago." : "You've written about " + Math.max(0, totalAllWords() - (lw || 0)).toLocaleString() + " words since your last backup.";
   setStatus(when + " Your work only lives in this browser.", "info", { label: "Back up now", fn: async () => { const r = await shareBackup(); if (r) setStatus(shareMsg(r)); if (tab === "settings") render(); } });
 }
+// Call loadAllSnaps() first: without it, chapters whose history was never opened would export without their snapshots.
 function stateJson() {
   const copy = JSON.parse(JSON.stringify(S)); copy.settings.key = ""; if (copy.settings.alt) copy.settings.alt.key = ""; delete copy.split;
-  copy.snaps = Object.fromEntries(snaps);
+  if (S.settings.bkSnaps !== false) copy.snaps = Object.fromEntries(snaps);
   return JSON.stringify(copy, null, 2);
 }
 const bkStamp = () => new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
 // Mobile-friendly backup: the share sheet can save straight to Files, Drive or iCloud. Falls back to a download.
 async function shareBackup() {
   const name = "fic-workbench-" + bkStamp() + ".json", prev = [S.settings.lastExport, S.settings.lastExportWords];
+  try { await loadAllSnaps(); } catch (e) {}
   S.settings.lastExport = Date.now(); S.settings.lastExportWords = totalAllWords();
   const json = stateJson(), file = new File([json], name, { type: "application/json" });
   // Many mobile browsers refuse .json in the share sheet but accept plain text, so try that second.
@@ -829,6 +902,7 @@ async function loadBk() {
   try { bkHandle = (await DB.get("bkHandle")) || null; lastAutoAt = (await DB.get("bkLast")) || 0; } catch (e) {}
 }
 async function writeBackup(h) {
+  await loadAllSnaps();
   const w = await h.createWritable();
   try { await w.write(new Blob([stateJson()], { type: "application/json" })); await w.close(); }
   catch (e) { try { await w.abort(); } catch (_) {} throw e; }
@@ -990,7 +1064,14 @@ function setStatus(t, mode = "info", act) {
   el.style.background = mode === "err" ? "var(--warn)" : "var(--ink)";
   el.style.opacity = "1";
   clearTimeout(_toastT);
-  if (mode !== "persist") { const base = Math.min(3500, 1400 + String(t).length * 30); _toastT = setTimeout(() => { el.style.opacity = "0"; el.style.pointerEvents = "none"; }, act ? Math.max(4500, base + 2000) : mode === "err" ? Math.max(4000, base + 1500) : base); }
+  const hide = () => { el.style.opacity = "0"; el.style.pointerEvents = "none"; };
+  el.onpointerenter = el.onfocusin = null; el.onpointerleave = el.onfocusout = null;
+  if (mode !== "persist") {
+    const base = Math.min(3500, 1400 + String(t).length * 30);
+    const ms = act ? Math.max(act.label === "Undo" ? 10000 : 6000, base + 2000) : mode === "err" ? Math.max(4000, base + 1500) : base;
+    _toastT = setTimeout(hide, ms);
+    if (sticky) { el.onpointerenter = el.onfocusin = () => clearTimeout(_toastT); el.onpointerleave = el.onfocusout = () => { clearTimeout(_toastT); _toastT = setTimeout(hide, 3000); }; }
+  }
 }
 
 const words = t => { let n = 0, w = false; for (let i = 0; i < t.length; i++) { const cc = t.charCodeAt(i), sp = cc <= 32 || cc === 160 || cc === 8211 || cc === 8212; if (!sp && !w) { n++; w = true; } else if (sp) w = false; } return n; };
@@ -1085,7 +1166,7 @@ function askDanger(title, body, okLabel, word) {
     const ok = d.querySelector("[data-ok]"), w = d.querySelector("[data-w]");
     if (w) w.oninput = () => { ok.disabled = w.value.trim().toUpperCase() !== word; };
     d.querySelector("[data-bk]").onclick = () => { dlState("fic-workbench-backup-"); backed = true; d.querySelector("[data-bkst]").textContent = "Backup downloaded. Check your downloads folder."; const le = $("lastEx"); if (le) le.textContent = "Last JSON backup: today."; };
-    ok.onclick = () => { if (!backed && !confirm("You have not downloaded a backup. Delete anyway?")) return; out = true; d.close(); };
+    ok.onclick = async () => { if (!backed && !(await askYes("No backup yet", "You have not downloaded a backup. Delete anyway?", "Delete anyway"))) return; out = true; d.close(); };
     d.querySelector("[data-x]").onclick = () => d.close();
     d.addEventListener("close", () => { d.remove(); res(out); });
     d.showModal();
@@ -1098,16 +1179,19 @@ async function newFic() {
   S.fics.push(f); S.cur = f.id; sessionStartByFic.set(f.id, 0); save(); tab = "bible"; render();
 }
 
+// Word count in the header. The session gain is its own span so narrow screens can hide it (see CSS) and keep room for the fic title.
+function updHeadStats() {
+  const f = fic(), el = $("headStats"); if (!el) return;
+  if (!f) { el.textContent = ""; return; }
+  const ficW = ficTotalWords(f);
+  if (!sessionStartByFic.has(f.id)) sessionStartByFic.set(f.id, ficW);
+  const delta = ficW - sessionStartByFic.get(f.id);
+  el.innerHTML = `${ficW.toLocaleString()} words${delta > 0 ? `<span class="sess"> (+${delta.toLocaleString()} session)</span>` : ""}`;
+}
 function renderHeader() {
   const sel = $("ficSel");
   sel.innerHTML = S.fics.length ? S.fics.map(f => `<option value="${esc(f.id)}" ${f.id === S.cur ? "selected" : ""}>${esc(f.title)}</option>`).join("") : `<option>No fics yet</option>`;
-  const f = fic();
-  if (f) {
-    const ficW = ficTotalWords(f);
-    if (!sessionStartByFic.has(f.id)) sessionStartByFic.set(f.id, ficW);
-    const delta = ficW - sessionStartByFic.get(f.id);
-    $("headStats").textContent = `${ficW.toLocaleString()} words${delta > 0 ? ` (+${delta.toLocaleString()} session)` : ""}`;
-  } else $("headStats").textContent = "";
+  updHeadStats();
   const labels = { write: "Write", chat: "Chat", chapters: "Chapters", bible: "Bible", settings: "Settings" };
   const IC = { write: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z", chat: "M7.9 20A9 9 0 1 0 4 16.1L2 22Z", chapters: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", bible: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z", settings: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" };
   $("nav").innerHTML = Object.keys(labels).map(k => `<button data-t="${k}" aria-current="${k === tab}"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg></span>${labels[k]}</button>`).join("");
@@ -1127,6 +1211,7 @@ function syncHist() {
 function render() {
   if (tab !== "write" || !fic()) fullEd = false;
   document.body.classList.toggle("full-ed", fullEd);
+  document.body.classList.remove("typing");
   syncHist(); applyTheme(); applyFs(); renderHeader();
   const m = $("main");
   m.className = (tab === "write" || tab === "chat") && fic() ? "wr" : "";
@@ -1425,20 +1510,21 @@ function wrapSel(ta, wrap, onChange) {
 }
 
 function paintEditor(c) {
+  ensureSnaps(c.id);
   const t = $("txt"), p = $("txtPreview"), w = $("wc");
   if (t && t.dataset.c === c.id) {
     t.value = c.text; progEdit = true;
     if (p && edPreview) p.innerHTML = renderMd(c.text) || `<span class="mute">Nothing written in this chapter yet.</span>`;
     if (w) w.textContent = wcLbl(c);
   }
-  renderHeader(); updCtx();
+  updHeadStats(); updCtx();
 }
 
 function viewWrite(m) {
   const f = fic();
   let c = f.chapters.find(x => x.id === f.ch) || f.chapters[f.chapters.length - 1];
   if (!c) { m.innerHTML = `<div class="empty">Add a chapter first.<div class="row" style="justify-content:center"><button class="b" id="go">Add chapter</button></div></div>`; $("go").onclick = () => { tab = "chapters"; render(); $("addC").click(); }; return; }
-  f.ch = c.id; progEdit = false;
+  f.ch = c.id; progEdit = false; ensureSnaps(c.id);
   const models = S.settings.models.split("\n").map(x => x.trim()).filter(Boolean);
   if (models.length && !models.includes(S.settings.model)) S.settings.model = models[0];
   const curLen = ["300", "700", "1500"].includes(String(S.settings.len)) ? String(S.settings.len) : "700";
@@ -1462,7 +1548,7 @@ function viewWrite(m) {
         <button class="g" type="button" data-rw="rewrite" title="Rephrase selected text for flow and style">Rewrite</button>
         <button class="g" type="button" data-rw="expand" title="Expand sensory details and subtext">Expand</button>
         <button class="g" type="button" data-rw="shorten" title="Tighten prose and cut fluff">Shorten</button>
-        <button class="g" type="button" data-rw="custom" title="Transform selection using your instruction below">Use Instruction</button>
+        <button class="g" type="button" data-rw="custom" title="Transform selection using your instruction below">Use instruction</button>
       </div>
       <div class="cmd-top">
         <div class="cmd-meta"><span id="wc">${wcLbl(c)}</span> · <span id="ctx"></span></div>
@@ -1578,7 +1664,7 @@ function viewWrite(m) {
     editTimer = setTimeout(() => { editTimer = null; }, 2000);
     c.text = txt.value;
     clearTimeout(wt);
-    wt = setTimeout(() => { checkSel(); syncBusy(c.id); renderHeader(); updCtx(); }, 250);
+    wt = setTimeout(() => { checkSel(); syncBusy(c.id); updHeadStats(); updCtx(); }, 250);
     save();
   };
   $("fmtI").onclick = () => wrapSel(txt, "*", onTxtInput);
@@ -1614,7 +1700,15 @@ function viewWrite(m) {
   };
 
   $("chSel").onchange = e => { f.ch = e.target.value; save(); render(); };
-  $("chT").oninput = e => { c.title = e.target.value; save(); };
+  // Phones: hide the nav and panel extras while the chapter editor has focus. Removal waits a moment so a tap on Generate lands before the layout shifts.
+  { const t = $("txt"); let bt;
+    t.addEventListener("focus", () => { clearTimeout(bt); document.body.classList.add("typing"); });
+    t.addEventListener("blur", () => { clearTimeout(bt); bt = setTimeout(() => document.body.classList.remove("typing"), 300); }); }
+  $("chT").oninput = e => {
+    c.title = e.target.value; save();
+    const o = $("chSel") && [...$("chSel").options].find(x => x.value === c.id);
+    if (o) o.textContent = (f.chapters.indexOf(c) + 1) + ". " + (c.title.trim() || "Untitled");
+  };
   txt.oninput = onTxtInput;
   txt.addEventListener("blur", () => { txt.dataset.caret = txt.selectionStart; });
   ins.oninput = e => { c.ins = e.target.value; save(); updCtxSoon(); };
@@ -1707,7 +1801,7 @@ function syncBusy(id) {
   const cm = document.querySelector(".cmd"); if (cm) cm.classList.toggle("busy", busy);
   const insEl = $("ins"); if (busy && insEl && document.activeElement === insEl) insEl.blur();
   if ($("regen")) $("regen").disabled = busy || (!canUndo(id) && !(c && c.text.trim()));
-  if ($("txt")) $("txt").readOnly = mine;
+  if ($("txt")) $("txt").readOnly = mine || document.body.classList.contains("conflict");
   if ($("undo")) $("undo").disabled = busy || !canUndo(id);
   if ($("redoBtn")) $("redoBtn").disabled = busy || !canRedo(id);
 }
@@ -1715,10 +1809,20 @@ function syncBusy(id) {
 let _cx;
 function updCtxSoon() { clearTimeout(_cx); _cx = setTimeout(updCtx, 250); }
 let priceMap = null, priceP = null;
+// OpenRouter's model list is large, so only the prices are kept, cached for a day in localStorage.
+const PRICE_KEY = KEY + ".prices", PRICE_TTL = 864e5;
 function loadPrices() {
   if (isTR()) return Promise.resolve();
+  if (!priceMap) try {
+    const c = JSON.parse(localStorage.getItem(PRICE_KEY) || "null");
+    if (c && Array.isArray(c.m) && Date.now() - c.t < PRICE_TTL) { priceMap = new Map(c.m.map(([id, p, q]) => [id, { p: p ?? NaN, c: q ?? NaN }])); return Promise.resolve(); }
+  } catch (e) {}
   if (!priceP) priceP = fetch("https://openrouter.ai/api/v1/models").then(r => r.ok ? r.json() : null).then(j => {
-    if (j && Array.isArray(j.data)) priceMap = new Map(j.data.map(m => [m.id, { p: parseFloat(m.pricing && m.pricing.prompt), c: parseFloat(m.pricing && m.pricing.completion) }]));
+    if (j && Array.isArray(j.data)) {
+      const m = j.data.map(x => [x.id, parseFloat(x.pricing && x.pricing.prompt), parseFloat(x.pricing && x.pricing.completion)]);
+      priceMap = new Map(m.map(([id, p, q]) => [id, { p, c: q }]));
+      try { localStorage.setItem(PRICE_KEY, JSON.stringify({ t: Date.now(), m })); } catch (e) {}
+    }
     else priceP = null;
   }).catch(() => { priceP = null; });
   return priceP;
@@ -1816,7 +1920,7 @@ async function fixFlagged(c, flagged) {
   const user = `Each paragraph below was flagged by an automated scan for AI-sounding tells.\n\nTASK: Rewrite only the flagged parts. Split em-dash sentences into separate sentences (use no em dashes at all). Replace stock phrases with a specific concrete action or detail, or cut them. Rewrite "not X but Y" constructions as a direct statement. Keep the meaning, events, dialogue content, POV, tense, voice, and length close to the original, and leave everything unflagged untouched.\n\nOutput every paragraph in the same order. Start each with its marker on its own line, like [P4], followed by the revised paragraph. No other text.\n\n${blocks}`;
   const cg = await costGate(model, estTok(system) + estTok(user), Math.round(estTok(blocks) * 1.1), 1, "This cleanup");
   if (!cg.ok) return;
-  fixCtrl = new AbortController();
+  setFix(new AbortController());
   const stop = { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() };
   setStatus(`Cleaning ${use.length} paragraph${use.length === 1 ? "" : "s"} (${model.split("/").pop()})${cg.txt}`, "persist", stop);
   let out = "";
@@ -1845,7 +1949,7 @@ async function fixFlagged(c, flagged) {
   } catch (e) {
     const ab = e.name === "AbortError";
     setStatus(ab ? "Stopped. Your draft is unchanged." : "Couldn't clean the draft: " + e.message, ab ? "info" : "err");
-  } finally { fixCtrl = null; }
+  } finally { setFix(null); }
 }
 
 /* ---------- Bible suggestions ---------- */
@@ -2025,14 +2129,14 @@ async function tidyBible(f) {
   const cg = await costGate(model, estTok(system) + estTok(user), 5000, 1, "This bible tidy");
   if (!cg.ok) return;
   if (!live(f)) return setStatus("This fic was updated from another tab. Try again.");
-  fixCtrl = new AbortController();
+  setFix(new AbortController());
   setStatus(`Checking ${nUsed} bible entries (${model.split("/").pop()})${cg.txt}`, "persist", { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() });
   try {
     const r = await fetchOR({ model, stream: false, max_tokens: 6000, temperature: 0.2, ...extraParams(model, "sum"), messages: mkMsgs(model, system, null, user) }, key, fixCtrl.signal);
     const j = await r.json(), m = j.choices && j.choices[0] && j.choices[0].message;
     const txt = m ? (Array.isArray(m.content) ? m.content.map(x => x.text || "").join("") : String(m.content || "")) : "";
     const items = tidyItems(parseBibleJson(txt), f.bible);
-    fixCtrl = null;
+    setFix(null);
     if (!items.length) return setStatus("Nothing to tidy. The bible looks fine." + (nUsed < ents.length ? ` (Only the first ${nUsed} of ${ents.length} entries fit.)` : ""));
     setStatus(`${items.length} suggestion${items.length === 1 ? "" : "s"} ready.`);
     const picked = await reviewTidy(items);
@@ -2056,7 +2160,7 @@ async function tidyBible(f) {
   } catch (e) {
     const ab = e.name === "AbortError";
     setStatus(ab ? "Stopped. The bible is unchanged." : "Couldn't tidy the bible: " + e.message, ab ? "info" : "err");
-  } finally { fixCtrl = null; }
+  } finally { setFix(null); }
 }
 async function suggestBible(f, c) {
   const key = S.settings.key.trim();
@@ -2073,7 +2177,7 @@ async function suggestBible(f, c) {
   const cg = await costGate(model, estTok(system) + estTok(user), 800, 1, "This bible scan");
   if (!cg.ok) return;
   if (!live(f, c)) return setStatus("This fic was updated from another tab. Try again.");
-  fixCtrl = new AbortController();
+  setFix(new AbortController());
   setStatus(`Scanning "${c.title}" for bible updates (${model.split("/").pop()})${cg.txt}`, "persist", { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() });
   try {
     const r = await fetchOR({ model, stream: false, max_tokens: 6000, temperature: 0.3, ...extraParams(model, "sum"), messages: mkMsgs(model, system, null, user) }, key, fixCtrl.signal);
@@ -2086,7 +2190,7 @@ async function suggestBible(f, c) {
       const ex = f.bible.find(e => (e.name || "").trim().toLowerCase() === x.name.trim().toLowerCase());
       return { action: ex ? "update" : "add", type: TYPES.includes(x.type) ? x.type : (ex ? ex.type : "lore"), name: ex ? ex.name : x.name.trim(), aliases: typeof x.aliases === "string" ? x.aliases : "", text: x.text.trim(), reason: typeof x.reason === "string" ? x.reason.slice(0, 120) : "", old: ex ? (ex.text || "") : "", same: ex && (ex.text || "").trim() === x.text.trim() };
     }).filter(x => !x.same);
-    fixCtrl = null;
+    setFix(null);
     if (!items.length) return setStatus(`No new bible entries suggested for "${c.title}".`);
     setStatus(`${items.length} suggestion${items.length === 1 ? "" : "s"} ready.`);
     const picked = await reviewBible(items);
@@ -2103,7 +2207,7 @@ async function suggestBible(f, c) {
   } catch (e) {
     const ab = e.name === "AbortError";
     setStatus(ab ? "Stopped. The bible is unchanged." : "Couldn't scan for bible updates: " + e.message, ab ? "info" : "err");
-  } finally { fixCtrl = null; }
+  } finally { setFix(null); }
 }
 
 /* ---------- Import: reading files ----------
@@ -2600,8 +2704,9 @@ const batchSig = batches => hashStr(batches.map(b => b.map(c => c.title + ":" + 
 async function jobSave(f, job) { jobCache.set(f.id, job); try { if (DB.db) await DB.set(jobKey(f), job); else localStorage.setItem(jobLsKey(f), JSON.stringify(job)); } catch (e) {} }
 async function jobDrop(f) { jobCache.delete(f.id); try { if (DB.db) await DB.del(jobKey(f)); else localStorage.removeItem(jobLsKey(f)); } catch (e) {} }
 async function jobLoadAll() {
+  let all = null; if (DB.db) try { all = await DB.prefix("bj:"); } catch (e) { return; }
   for (const f of S.fics) {
-    try { const j = DB.db ? await DB.get(jobKey(f)) : JSON.parse(localStorage.getItem(jobLsKey(f)) || "null"); if (j && j.v === 1 && Array.isArray(j.draft)) jobCache.set(f.id, j); } catch (e) {}
+    try { const j = DB.db ? all.get(f.id) : JSON.parse(localStorage.getItem(jobLsKey(f)) || "null"); if (j && j.v === 1 && Array.isArray(j.draft)) jobCache.set(f.id, j); } catch (e) {}
   }
 }
 const jobChapters = (f, j) => (j.ids || []).map(id => f.chapters.find(c => c.id === id)).filter(c => c && c.text.trim());
@@ -2676,7 +2781,7 @@ async function buildMemory(f, o) {
   let stopped = false;
   try {
     if (o.sum && needSum.length) {
-      fixCtrl = new AbortController(); const sig = fixCtrl.signal; let done = 0, fail = 0, idx = 0, err = "";
+      setFix(new AbortController()); const sig = fixCtrl.signal; let done = 0, fail = 0, idx = 0, err = "";
       const prog = () => setStatus(`Summarizing: ${done} of ${needSum.length}${fail ? ` (${fail} failed)` : ""}`, "persist", stop);
       prog();
       const worker = async () => {
@@ -2688,7 +2793,7 @@ async function buildMemory(f, o) {
         }
       };
       await Promise.all([worker(), worker(), worker()]);
-      stopped = sig.aborted; fixCtrl = null; save(true);
+      stopped = sig.aborted; setFix(null); save(true);
       report.push(`${done} summar${done === 1 ? "y" : "ies"}` + (fail ? ` (${fail} failed: ${err})` : ""));
     }
     if (o.bible && !stopped) {
@@ -2700,7 +2805,7 @@ async function buildMemory(f, o) {
       let next = job ? job.next : 0;
       const queue = [...failed, ...Array.from({ length: Math.max(0, batches.length - next) }, (_, i) => next + i)];
       const snap = done => jobSave(f, { v: 1, ids: o.chs.map(c => c.id), sig: bsig, next, total: batches.length, failed: [...failed], done, draft: draft.map(e => ({ ...e })), blind: draft.filter(e => blind.has(e)).map(e => e.id), base: [...base], at: Date.now() });
-      fixCtrl = new AbortController(); const sg = fixCtrl.signal; let ran = 0, err = "";
+      setFix(new AbortController()); const sg = fixCtrl.signal; let ran = 0, err = "";
       for (const bi of queue) {
         if (sg.aborted) break;
         setStatus(`Reading for the Bible: ${ran + 1} of ${queue.length}`, "persist", stop);
@@ -2709,7 +2814,7 @@ async function buildMemory(f, o) {
         if (bi >= next) next = bi + 1;
         ran++; await snap(false);   // saved after every read, so closing the tab loses at most one
       }
-      stopped = sg.aborted; fixCtrl = null;
+      stopped = sg.aborted; setFix(null);
       const complete = !stopped && !failed.size && next >= batches.length;
       await snap(complete);
       if (failed.size) report.push(`${failed.size} of ${batches.length} Bible reads failed (${err})`);
@@ -2717,13 +2822,13 @@ async function buildMemory(f, o) {
       report.push(r.kept ? "Bible draft saved for later (Bible tab)" : r.none ? "no new Bible entries" : `Bible: ${r.na} added, ${r.nu} updated`);
     }
     if (o.ps && !stopped) {
-      fixCtrl = new AbortController(); const sig = fixCtrl.signal;
+      setFix(new AbortController()); const sig = fixCtrl.signal;
       setStatus("Reading the style and setup\u2026", "persist", stop);
       try {
         const sums = o.chs.filter(c => c.summary.trim()).map(c => `${c.title}: ${c.summary.trim()}`).join("\n").slice(0, 14000);
         const user = `${sums ? "CHAPTER SUMMARIES:\n" + sums + "\n\n" : ""}WRITING SAMPLES:\n${styleSamples(o.chs)}\n\nTASK: Return ONLY a JSON object with two string fields, with no prose and no code fences.\n- "premise": 3 to 5 sentences covering the setup, the main characters, the central conflict, and where the story stands at the end of the latest chapter. Do not invent anything.\n- "style": 5 to 8 short lines of guidance for a writer who must continue this story in the same voice: point of view and tense, tone, sentence rhythm, how dialogue is written and tagged, how thoughts and scene breaks are formatted, and any recurring habits to keep.`;
         const v = parseObj(await aiText(model, key, "You are a careful story editor. You describe an existing fanfiction accurately and never invent plot.", user, 3000, sig));
-        fixCtrl = null;
+        setFix(null);
         const str = x => (Array.isArray(x) ? x.join("\n") : typeof x === "string" ? x : "").trim(), r = {};
         const a = await askChoice("Premise and style notes", "Edit what you like, then apply. Leave a box empty to keep what you have now.", [{ id: "no", label: "Discard", cls: "g" }, { id: "ok", label: "Apply", cls: "b" }],
           `<label>Premise${f.premise.trim() ? " (replaces your current one)" : ""}</label><textarea data-k="premise" rows="6">${esc(str(v.premise))}</textarea><label>Style notes${f.style.trim() ? " (replaces your current ones)" : ""}</label><textarea data-k="style" rows="7">${esc(str(v.style))}</textarea>`, r);
@@ -2733,7 +2838,7 @@ async function buildMemory(f, o) {
     }
   } catch (e) {
     report.push("stopped by an error: " + e.message);
-  } finally { fixCtrl = null; save(true); }
+  } finally { setFix(null); save(true); }
   setStatus((stopped ? "Stopped. " : "Done. ") + (report.length ? report.join("; ") + "." : ""), report.some(x => /fail|error/.test(x)) ? "err" : "info");
   renderHeader(); if (tab === "chapters" || tab === "bible") render();
 }
@@ -2781,7 +2886,7 @@ function updCtx() {
   const c = f.chapters.find(x => x.id === t.dataset.c); if (!c) return;
   const x = buildContext(f, c, ($("ins") || {}).value || "");
   const n = x.names, shown = n.slice(0, 5).join(", ") + (n.length > 5 ? " +" + (n.length - 5) : "");
-  el.textContent = (shown || "no bible") + " · " + x.nsum + (x.nsum === 1 ? " sum" : " sums") + (x.unsum ? " · " + x.unsum + " unsum" : "") + (x.dropped ? " · " + x.dropped + " capped" : "") + (x.nsrc ? " · " + x.nsrc + " src ~" + (x.srcTok / 1000).toFixed(1) + "K tok" : "");
+  el.textContent = (shown || "no Bible") + " · " + x.nsum + (x.nsum === 1 ? " sum" : " sums") + (x.unsum ? " · " + x.unsum + " unsum" : "") + (x.dropped ? " · " + x.dropped + " capped" : "") + (x.nsrc ? " · " + x.nsrc + " src ~" + (x.srcTok / 1000).toFixed(1) + "K tok" : "");
   el.style.color = x.dropped ? "var(--warn)" : "";
   el.style.cursor = "pointer"; el.setAttribute("role", "button"); el.title = "Tap to see what the model gets";
   el.onclick = () => {
@@ -2791,26 +2896,53 @@ function updCtx() {
 }
 
 const SNAP_MAX = 25, AUTO_WHY = "Auto checkpoint", CHECKPOINT_MS = 15 * 60e3;
+// Adds snapshot x to a chapter's list; null when it matches the newest one.
+function snapAppend(cur, x) {
+  const last = cur[cur.length - 1];
+  if (last && last.text === x.text) return null;
+  const next = cur.concat([x]);
+  // When full, drop the oldest auto checkpoint first so generation and edit snapshots survive longer.
+  while (next.length > SNAP_MAX) { const i = next.findIndex(y => y.why === AUTO_WHY); next.splice(i > -1 && i < next.length - 1 ? i : 0, 1); }
+  return next;
+}
 function snapshot(c, why) {
   if (!c.text.trim()) return false;
-  const cur = snaps.get(c.id) || [], last = cur[cur.length - 1];
-  if (last && last.text === c.text) return false;
-  const next = cur.concat([{ t: Date.now(), why, text: c.text }]);
-  // When full, drop the oldest auto checkpoint first so generation and edit snapshots survive longer.
-  while (next.length > SNAP_MAX) { const i = next.findIndex(x => x.why === AUTO_WHY); next.splice(i > -1 && i < next.length - 1 ? i : 0, 1); }
+  const x = { t: Date.now(), why, text: c.text };
+  if (DB.db && !snapLoaded.has(c.id)) {
+    // History not loaded yet: queue it, and it is added (with the same duplicate check) once the history arrives.
+    const p = snapPend.get(c.id) || [];
+    if (p.length && p[p.length - 1].text === c.text) return false;
+    snapPend.set(c.id, p.concat([x]).slice(-SNAP_MAX)); ensureSnaps(c.id);
+    return true;
+  }
+  const next = snapAppend(snaps.get(c.id) || [], x);
+  if (!next) return false;
   snaps.set(c.id, next);
   return true;
 }
 // Safety net for hand edits: checkpoint changed chapters now and then (never mid-generation).
+// Chapters this tab hasn't changed since reading them from disk are skipped without loading their history.
 function autoCheckpoint(minAge) {
-  if (!ready || conflict || ctrl || fixCtrl) return;
-  let n = 0;
+  const blocked = () => !ready || conflict || ctrl || fixCtrl;
+  if (blocked()) return;
+  const check = cs => {
+    let n = 0;
+    cs.forEach(c => {
+      if (!S.fics.some(f => f.chapters.includes(c))) return;
+      const last = (snaps.get(c.id) || []).slice(-1)[0];
+      if (!c.text.trim() || (last && (last.text === c.text || Date.now() - last.t < minAge))) return;
+      if (snapshot(c, AUTO_WHY)) n++;
+    });
+    if (n) save(true);
+  };
+  const now = [], later = [];
   S.fics.forEach(f => f.chapters.forEach(c => {
-    const last = (snaps.get(c.id) || []).slice(-1)[0];
-    if (!c.text.trim() || (last && (last.text === c.text || Date.now() - last.t < minAge))) return;
-    if (snapshot(c, AUTO_WHY)) n++;
+    if (!c.text.trim()) return;
+    if (!DB.db || snapLoaded.has(c.id)) now.push(c);
+    else if (c.text !== snapBase.get(c.id)) later.push(c);
   }));
-  if (n) save(true);
+  check(now);
+  if (later.length) Promise.all(later.map(c => ensureSnaps(c.id))).then(() => { if (!blocked()) check(later.filter(c => snapLoaded.has(c.id))); });
 }
 function setChText(c, text) {
   pushUndo(c.id, c.text);
@@ -2820,6 +2952,7 @@ function setChText(c, text) {
 const histMsg = t => { const h = $("hmsg"); if (h) h.textContent = t; };
 const closeHist = () => { const d = $("histSheet"); if (d && d.open) d.close(); };
 function showHist(c, msg) {
+  if (DB.db && !snapLoaded.has(c.id)) { ensureSnaps(c.id).then(() => { if (snapLoaded.has(c.id)) showHist(c, msg); else setStatus("Could not read version history.", "err"); }); return; }
   let d = $("histSheet");
   if (!d) {
     d = document.createElement("dialog"); d.id = "histSheet"; d.className = "sheet"; d.setAttribute("aria-label", "Version history");
@@ -2828,8 +2961,8 @@ function showHist(c, msg) {
     document.body.appendChild(d); d.showModal();
   }
   const list = (snaps.get(c.id) || []).slice().reverse(), curW = chWords(c);
-  d.innerHTML = `<div class="sheet-h"><div class="grow"><h3>History & Diff</h3><div class="mute">${esc(c.title)} \u00b7 last ${SNAP_MAX} snapshots</div></div><button class="g" id="hsn" type="button">Save snapshot</button><button class="g ib" id="hx" type="button" aria-label="Close history">${svg("close")}</button></div>
-  <div class="sheet-b"><div class="mute">Snapshots are saved automatically every 15 minutes or so while you edit, and before each generation, selection rewrite, option insert, undo and restore, and they are included in JSON backups. Expand <b>Compare changes (Diff)</b> to see word-by-word additions (<span style="color:#2e7d32">green</span>) and deletions (<span style="color:var(--warn)">red</span>) vs your current draft.</div><div class="mute" id="hmsg" role="status" style="margin-top:6px">${esc(msg || "")}</div>${list.length ? "" : '<div class="empty"><p>No snapshots yet.</p></div>'}<div id="hl"></div></div>`;
+  d.innerHTML = `<div class="sheet-h"><div class="grow"><h3>Version history</h3><div class="mute">${esc(c.title)} \u00b7 last ${SNAP_MAX} snapshots</div></div><button class="g" id="hsn" type="button">Save snapshot</button><button class="g ib" id="hx" type="button" aria-label="Close history">${svg("close")}</button></div>
+  <div class="sheet-b"><div class="mute">Snapshots are saved automatically every 15 minutes or so while you edit, and before each generation, selection rewrite, option insert, undo and restore, and they are included in JSON backups. Expand <b>Compare changes</b> to see word-by-word additions (<span style="color:#2e7d32">green</span>) and deletions (<span style="color:var(--warn)">red</span>) vs your current draft.</div><div class="mute" id="hmsg" role="status" style="margin-top:6px">${esc(msg || "")}</div>${list.length ? "" : '<div class="empty"><p>No snapshots yet.</p></div>'}<div id="hl"></div></div>`;
   $("hx").onclick = closeHist;
   $("hsn").onclick = () => {
     if (snapshot(c, "Manual")) { save(true); showHist(c, "Snapshot saved."); }
@@ -2841,7 +2974,7 @@ function showHist(c, msg) {
     const el = document.createElement("div"); el.className = "item snap";
     el.innerHTML = `<b>${esc(new Date(sn.t).toLocaleString())}</b><div class="mute">${esc(sn.why)} \u00b7 ${n.toLocaleString()} words (${dlab})</div>
       <div class="snap-tail">\u2026${esc(sn.text.slice(-220))}</div>
-      <details class="more" data-df><summary>Compare changes vs current draft (Diff)</summary><div class="diff-box"></div></details>
+      <details class="more" data-df><summary>Compare with current draft</summary><div class="diff-box"></div></details>
       <details class="more"><summary>Show full snapshot text</summary><div class="snap-full">${esc(sn.text)}</div></details>
       <div class="snap-act"><button class="g" type="button" data-a="ins" title="Add this text at your cursor">Insert</button><button class="g" type="button" data-a="res" title="Replace the chapter with this text">Restore</button><button class="g d" type="button" data-a="del" title="Remove this snapshot">Delete</button></div>`;
     const dfDet = el.querySelector("[data-df]");
@@ -3102,6 +3235,20 @@ async function runSelection(c, start, end, mode) {
 
 /* ---------- Correct Draft from Chat Critique (with Visual Diff) ---------- */
 let fixCtrl = null, fixMsg = null;
+// Long AI jobs (cleanup, Bible tidy/scan, Build memory, Correct draft) get a Stop control that stays on screen while they run,
+// so it can't be lost when the toast is tapped away or replaced by another message.
+function setFix(c) {
+  fixCtrl = c;
+  let bar = $("jobBar");
+  if (!c) { if (bar) bar.hidden = true; return; }
+  if (!bar) {
+    bar = document.createElement("div"); bar.id = "jobBar"; bar.setAttribute("role", "status");
+    bar.innerHTML = `<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>AI job running</span><button type="button" class="g">Stop</button>`;
+    bar.querySelector("button").onclick = () => { if (fixCtrl) fixCtrl.abort(); };
+    document.querySelector("header").after(bar);
+  }
+  bar.hidden = false;
+}
 const FIX_STOP = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Stop';
 async function fixDraft(f, x, btn) {
   if (fixCtrl) { if (fixMsg === x) fixCtrl.abort(); else setStatus("Already correcting a draft. Stop it first."); return; }
@@ -3145,7 +3292,7 @@ async function fixDraft(f, x, btn) {
   if (seg !== null) user = `Below are an editorial CRITIQUE and one PASSAGE from the chapter "${c.title}".\n\nTASK: Revise ONLY the PASSAGE to fix the points in the CRITIQUE that apply to it. Ignore points about other parts of the chapter.\n- Preserve what works. Keep the passage's tense, POV, and voice, and make it join seamlessly with the context before and after.\n- Output ONLY the revised passage, with no preamble, notes, or code fences. Do not include the context.\n\n${carry}CRITIQUE:\n${critique}\n\nCONTEXT BEFORE (do not output):\n${pre.slice(-1500) || "(start of chapter)"}\n\nPASSAGE:\n${seg}\n\nCONTEXT AFTER (do not output):\n${post.slice(0, 1000) || "(end of chapter)"}`;
   const maxTok = Math.max(seg !== null ? 3000 : 8000, Math.round(estTok(target) * 2.2) + (S.settings.think === "high" ? 8000 : 4000));
   { const cg = await costGate(model, estTok(system) + estTok(user), Math.round(estTok(target) * 1.2), 1, "This revision"); if (!cg.ok) return; }
-  fixCtrl = new AbortController(); fixMsg = x;
+  setFix(new AbortController()); fixMsg = x;
   if (btn) { btn.innerHTML = FIX_STOP; btn.title = "Stop correcting"; }
   setStatus(`Revising ${title} (${model.split("/").pop()})…`, "persist");
   let out = "", lastTick = 0;
@@ -3171,7 +3318,7 @@ async function fixDraft(f, x, btn) {
     const full = seg !== null ? pre + text + post : text;
     const newW = words(full);
     const applyChoice = await askChoice(
-      `Review Revision (${newW.toLocaleString()} words, was ${origWords.toLocaleString()})`,
+      `Review revision (${newW.toLocaleString()} words, was ${origWords.toLocaleString()})`,
       "Red strikethrough shows deleted text; green underline shows new additions.",
       [{ id: "discard", label: "Discard", cls: "g d" }, { id: "apply", label: "Apply revision", cls: "b" }],
       `<div class="diff-box">${diffHtml(orig, full)}</div>`
@@ -3191,7 +3338,7 @@ async function fixDraft(f, x, btn) {
     const ab = e.name === "AbortError";
     setStatus(ab ? "Stopped. Your draft is unchanged." : "Couldn't revise the draft: " + e.message, ab ? "info" : "err");
   } finally {
-    fixCtrl = null; fixMsg = null;
+    setFix(null); fixMsg = null;
     if (btn && btn.isConnected) { btn.textContent = "Correct draft"; btn.title = "Edit your current draft using this feedback"; }
   }
 }
@@ -3445,7 +3592,8 @@ function restoreRegen(c, text) {
   return true;
 }
 const ficMd = f =>`# ${f.title}\n\n` + (f.premise ? `> **Premise:** ${f.premise.replace(/\n/g, "\n> ")}\n\n` : "") + f.chapters.map(c => `## ${c.title}\n\n${c.text.trim()}\n\n`).join("");
-function dlState(prefix) {
+async function dlState(prefix) {
+  try { await loadAllSnaps(); } catch (e) {}
   S.settings.lastExport = Date.now(); S.settings.lastExportWords = totalAllWords(); try { save(); } catch (e) {}
   download(new Blob([stateJson()], { type: "application/json" }), prefix + bkStamp() + ".json");
 }
@@ -3993,7 +4141,7 @@ function renderMsgCard(f, x, busy, idx) {
     ta.value = x.content; ta.rows = 3; ta.setAttribute("aria-label", "Edit message");
     const r = document.createElement("div"); r.className = "row";
     if (x.role === "user") {
-      r.innerHTML = `<button class="b">Save & Regenerate</button><button class="g">Save only</button><button class="g">Cancel</button>`;
+      r.innerHTML = `<button class="b">Save & regenerate</button><button class="g">Save only</button><button class="g">Cancel</button>`;
       const [sr, so, cn] = r.querySelectorAll("button");
       sr.onclick = () => { const v = ta.value.trim(); if (!v) return setStatus("Message cannot be empty.", "err"); x.content = v; chatEdit = null; dirtyFx(f); save(true); chatRegen(x); };
       so.onclick = () => { const v = ta.value.trim(); if (!v) return setStatus("Message cannot be empty.", "err"); x.content = v; chatEdit = null; dirtyFx(f); save(true); drawMsgs(false); updChatCtx(); };
@@ -4038,11 +4186,11 @@ function renderMsgCard(f, x, busy, idx) {
     r.querySelector('[data-act="cp"]').onclick = () => copyText(x.content).then(copyDone);
     r.querySelector('[data-act="ed"]').onclick = () => { chatEdit = x; drawMsgs(false); };
     r.querySelector('[data-act="rg"]').onclick = () => chatRegen(x);
-    r.querySelector('[data-act="us"]').onclick = () => {
+    r.querySelector('[data-act="us"]').onclick = async () => {
       const cid = msgCh(f, x), c = f.chapters.find(ch => ch.id === cid) || curCh(f);
       if (!c) return setStatus("Add a chapter first.");
       const nv = x.content.trim().slice(0, 2000);
-      if (c.ins && c.ins.trim() && c.ins.trim() !== nv && !confirm("Replace the current instruction for \u201c" + c.title + "\u201d with this message?" + (x.content.trim().length > 2000 ? "\n\nNote: it will be cut to 2,000 characters." : ""))) return;
+      if (c.ins && c.ins.trim() && c.ins.trim() !== nv && !(await askYes("Replace instruction?", "Replace the current instruction for \u201c" + c.title + "\u201d with this message?" + (x.content.trim().length > 2000 ? " It will be cut to 2,000 characters." : ""), "Replace"))) return;
       f.ch = c.id; c.ins = nv;
       if (insMode === "min") insMode = "norm";
       save();
@@ -4330,7 +4478,8 @@ function viewSettings(m) {
   </details>
   <details class="sec" data-k="backup" ${secOpen("backup")}><summary>Backup & export${backupStale() && hasWork() ? '<span class="hint" style="color:var(--warn)">backup due</span>' : ""}</summary>
   <div class="row"><button class="b" id="ex">Export JSON</button><button class="g" id="exMd">Export this fic (MD)</button><button class="g" id="exEpub">Download EPUB</button><button class="g" id="exAll">Export all (MD)</button><button class="g" id="im">Import JSON</button></div>
-  <div class="mute">JSON backups include chapters, Bible, chat, and version history. Your key is not included. Data lives in this browser, so export regularly.</div>
+  <div class="mute">JSON backups include chapters, Bible, chat, and (if ticked below) version history. Your key is not included. Data lives in this browser, so export regularly.</div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--ink)"><input type="checkbox" id="bkSnaps" style="width:auto" ${s.bkSnaps !== false ? "checked" : ""}> Include version history in backups <span class="mute" id="bkSize"></span></label>
   <div class="mute" id="lastEx" style="margin-top:6px${backupStale() && hasWork() ? ";color:var(--warn)" : ""}">${s.lastExport ? "Last JSON backup: " + esc(new Date(s.lastExport).toLocaleDateString()) : "You have not made a JSON backup yet."}</div>
   <div class="row">${typeof navigator.canShare === "function" ? `<button class="g" id="exShare" type="button">Share backup\u2026</button>` : ""}${canAutoBk ? `<button class="g" id="bkSet" type="button">${bkHandle ? "Change auto-backup file\u2026" : "Auto-backup to a file\u2026"}</button>${bkHandle ? `<button class="g" id="bkOff" type="button">Turn off</button>` : ""}` : ""}</div>
   ${canAutoBk ? `<div class="mute" id="bkSt">${autoBkLabel()}</div>` : ""}
@@ -4401,6 +4550,9 @@ function viewSettings(m) {
     setStatus("Applied the default style.");
   };
   $("fsS").oninput = e => { s.fs = +e.target.value; $("fsSv").textContent = e.target.value; applyFs(); save(); };
+  $("bkSnaps").onchange = e => { s.bkSnaps = e.target.checked; save(); };
+  // Load all history now (one read) so Share backup can open the share sheet without waiting, and show what history adds to a backup.
+  loadAllSnaps().then(() => { const el = $("bkSize"); if (!el) return; let n = 0; snaps.forEach(a => a.forEach(x => { n += x.text.length; })); if (n) el.textContent = "(about " + (n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB") + ")"; }).catch(() => {});
   $("ex").onclick = () => { dlState("fic-workbench-"); $("lastEx").textContent = "Last JSON backup: today."; $("lastEx").style.color = ""; };
   if ($("exShare")) $("exShare").onclick = async () => {
     const r = await shareBackup(); if (!r) return;
@@ -4434,8 +4586,9 @@ function viewSettings(m) {
     try {
       const [d, sm] = normalize(JSON.parse(await file.text()));
       if (!(await askYes("Replace current data?", "Replace current data with this file? Your current data will download as a backup first.", "Replace"))) return;
-      dlState("fic-workbench-before-import-");
-      S = d; snaps = sm; HIST_STACK.clear(); cands = null; chatEdit = null;
+      await dlState("fic-workbench-before-import-");
+      // Imported history replaces this tab's; snapSaved stays as disk had it so stale records get removed on save.
+      S = d; snaps = sm; snapPend.clear(); snapLoaded = new Set(); S.fics.forEach(f => f.chapters.forEach(c => snapLoaded.add(c.id))); snapBase = new Map(); HIST_STACK.clear(); cands = null; chatEdit = null;
       S.fics.forEach(dirtyFx);
       resetSessionBaseline();
       save(true); render();
