@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R1r0Q2y+wypj5MWW/+uGMkIT+rONOutdrzeoq2+xzlU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vd7KnHsfNHRPRTZYLeidgyQ/EsPo2+Oww7rkqoIcHiw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -242,24 +242,19 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 const DEFAULT_MODELS = [
   "anthropic/claude-opus-5.5",
-  "anthropic/claude-opus-4.6",
   "anthropic/claude-sonnet-5.5",
-  "anthropic/claude-sonnet-4.6",
   "anthropic/claude-haiku-5.5",
-  "google/gemini-4-argon",
-  "google/gemini-3.8-flash",
+  "google/gemini-4-carbon",
+  "google/gemini-4-hydrogen",
   "deepseek/deepseek-v4.1-flash",
   "deepseek/deepseek-v3.2",
   "moonshotai/kimi-k3.1-pro",
   "moonshotai/kimi-k3",
   "z-ai/glm-5.3-flash",
-  "z-ai/glm-5.2",
-  "thedrummer/cydonia-24b-v4.1",
-  "thedrummer/valkyrie-49b-v1",
-  "thedrummer/skyfall-36b-v2"
+  "z-ai/glm-5.2"
 ];
 const OR_CHAT = "anthropic/claude-haiku-5.5";
-const OR_MAIN = "anthropic/claude-sonnet-4.6";
+const OR_MAIN = "anthropic/claude-sonnet-5.5";
 const MODEL_CATALOG = DEFAULT_MODELS.map(id => ({ id, tier: /:free$/i.test(id) ? "Free" : "" }));
 const MODEL_WORDS = { glm: "GLM", gpt: "GPT", deepseek: "DeepSeek", mimo: "MiMo", kimi: "Kimi", claude: "Claude", gemini: "Gemini", qwen: "Qwen", grok: "Grok", llama: "Llama", mistral: "Mistral" };
 function prettyModel(id) {
@@ -273,7 +268,7 @@ const CHAT_MODELS = [
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-sonnet-5.5",
   "anthropic/claude-sonnet-4.6",
-  "google/gemini-3.8-flash",
+  "google/gemini-4-hydrogen",
   "deepseek/deepseek-v4.1-flash",
   "deepseek/deepseek-v3.2",
   "z-ai/glm-5.3-flash"
@@ -446,7 +441,7 @@ function migrateSettings(st) {
   return st;
 }
 function load() {
-  const def = { key: "", model: "anthropic/claude-sonnet-4.6", models: DEFAULT_MODELS.join("\n"), style: DEFAULT_STYLE, styleV: STYLE_VER, chatModel: OR_CHAT, theme: "warm", font: "serif" };
+  const def = { key: "", model: OR_MAIN, models: DEFAULT_MODELS.join("\n"), style: DEFAULT_STYLE, styleV: STYLE_VER, chatModel: OR_CHAT, theme: "warm", font: "serif" };
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (d && d.fics) { d.settings = migrateSettings(Object.assign(def, d.settings || {})); return d; }
