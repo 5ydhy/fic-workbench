@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LNI7zpmkzoTN6hQiI4fy3gvvetHR4NzjSSuXlifGPgs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://api.tokenreply.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R1r0Q2y+wypj5MWW/+uGMkIT+rONOutdrzeoq2+xzlU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -260,42 +260,15 @@ const DEFAULT_MODELS = [
 ];
 const OR_CHAT = "anthropic/claude-haiku-5.5";
 const OR_MAIN = "anthropic/claude-sonnet-4.6";
-// TokenReply: OpenAI-compatible, model names have no vendor prefix (list from tokenreply.com/sillytavern-api).
-const TR_BASE = "https://api.tokenreply.com/v1";
-const TR_MODELS = [
-  "gemini-4-argon",
-  "gemini-3.8-flash",
-  "glm-5.3",
-  "glm-5.2",
-  "glm-5.3-flash",
-  "deepseek-v4.1-flash",
-  "mimo-v2.6-pro",
-  "mimo-v2.6-flash-free",
-  "step-5-preview",
-  "meta/muse-glimmer-30b"
-];
-const TR_MAIN = "gemini-3.8-flash", TR_CHAT = "deepseek-v4.1-flash";
-const TR_CHAT_MODELS = ["deepseek-v4.1-flash", "gemini-3.8-flash", "glm-5.3-flash", "glm-5.2", "mimo-v2.6-flash-free"];
-const MODEL_CATALOG = {
-  tr: [
-    { id: "gemini-4-argon", tier: "Plus" }, { id: "glm-5.3", tier: "Plus" }, { id: "mimo-v2.6-pro", tier: "Plus" },
-    { id: "gemini-3.8-flash", tier: "Weekly" }, { id: "glm-5.2", tier: "Weekly" }, { id: "glm-5.3-flash", tier: "Weekly" }, { id: "deepseek-v4.1-flash", tier: "Weekly" },
-    { id: "mimo-v2.6-flash-free", tier: "Free" }, { id: "step-5-preview", tier: "Free" }, { id: "meta/muse-glimmer-30b", tier: "Free" },
-    { id: "claude-opus-4-6", note: "$1.5 in / $7.5 out per 1M tokens" }, { id: "claude-opus-4-6-thinking", note: "$3.75 in / $18.75 out per 1M tokens" }
-  ],
-  or: DEFAULT_MODELS.map(id => ({ id, tier: /:free$/i.test(id) ? "Free" : "" }))
-};
+const MODEL_CATALOG = DEFAULT_MODELS.map(id => ({ id, tier: /:free$/i.test(id) ? "Free" : "" }));
 const MODEL_WORDS = { glm: "GLM", gpt: "GPT", deepseek: "DeepSeek", mimo: "MiMo", kimi: "Kimi", claude: "Claude", gemini: "Gemini", qwen: "Qwen", grok: "Grok", llama: "Llama", mistral: "Mistral" };
 function prettyModel(id) {
   let m = String(id || "").trim(); if (!m) return "";
   m = m.replace(/:free$/i, " free").split("/").pop().replace(/(\d)-(\d)(?!\d)/g, "$1.$2");
   return m.split(/[-_ ]+/).filter(Boolean).map(w => MODEL_WORDS[w.toLowerCase()] || (/^[a-z]/i.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
 }
-const tierOf = id => { const c = [...MODEL_CATALOG.tr, ...MODEL_CATALOG.or].find(x => x.id === id); return (c && c.tier) || ""; };
+const tierOf = id => { const c = MODEL_CATALOG.find(x => x.id === id); return (c && c.tier) || ""; };
 const modLabel = id => { const n = prettyModel(id), t = tierOf(id); return n + (t && !(t === "Free" && /free$/i.test(n)) ? " \u00b7 " + t : ""); };
-const defModelsFor = p => (p === "tr" ? TR_MODELS : DEFAULT_MODELS);
-const defChatFor = p => (p === "tr" ? TR_CHAT : OR_CHAT);
-const defMainFor = p => (p === "tr" ? TR_MAIN : OR_MAIN);
 const CHAT_MODELS = [
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-sonnet-5.5",
@@ -306,14 +279,7 @@ const CHAT_MODELS = [
   "z-ai/glm-5.3-flash"
 ];
 
-// TokenReply names carry no vendor prefix; map them back so per-family temperature rules still apply.
-function canonModel(model) {
-  const m = String(model || "").trim().toLowerCase();
-  if (m.includes("/")) return m;
-  const map = [[/^claude/, "anthropic/"], [/^(gemini|gemma)/, "google/"], [/^deepseek/, "deepseek/"], [/^glm/, "z-ai/"], [/^kimi/, "moonshotai/"], [/^grok/, "x-ai/"], [/^qwen/, "qwen/"]];
-  for (const [r, pre] of map) if (r.test(m)) return pre + m;
-  return m;
-}
+const canonModel = model => String(model || "").trim().toLowerCase();
 function defaultTempFor(model, mode = "gen") {
   const m = canonModel(model), isChat = mode === "chat";
   if (m.startsWith("google/gemini")) return isChat ? 1.0 : 1.2;
@@ -388,24 +354,26 @@ const msgCh = (f, x) => x.ch && f.chapters.some(c => c.id === x.ch) ? x.ch : (f.
 let runCh = null, optsOpen = false, cands = null;
 
 const OR_BASE = "https://openrouter.ai/api/v1";
-const isTR = () => S.settings.prov === "tr";
-const apiBase = () => (isTR() ? TR_BASE : OR_BASE);
-const provName = () => (isTR() ? "TokenReply" : "OpenRouter");
-const defChat = () => defChatFor(S.settings.prov);
-const chatList = () => (isTR() ? TR_CHAT_MODELS : CHAT_MODELS);
-// Swap the active provider's key/models/selection with the stored ones, so all other code keeps reading S.settings.key/models/model/chatModel.
+const NANO_BASE = "https://nano-gpt.com/api/v1";
+const isNano = () => S.settings.prov === "nano";
+const provName = () => isNano() ? "NanoGPT" : "OpenRouter";
+const apiBase = () => isNano() ? NANO_BASE : OR_BASE;
+// Each provider keeps its own key and model lists. The active one lives in the normal settings fields and the other sits in settings.stash, so switching swaps them.
 function switchProv(to) {
-  const s = S.settings, cur = s.prov === "tr" ? "tr" : "or";
-  if (to !== "tr" && to !== "or") return;
-  if (to === cur) return;
-  if (ctrl || chatCtrl) { setStatus("Wait for the current generation to finish."); return; }
-  const a = s.alt || (s.alt = {});
-  ["key", "models", "model", "chatModel"].forEach(k => { const t = s[k]; s[k] = a[k]; a[k] = t; });
-  s.prov = to; delete s.temp; delete s.chatTemp;
-  migrateSettings(s);
-  priceMap = null; priceP = null; credCache = null; chatCustomMod = false;
-  save(); render(); setStatus("Switched to " + provName() + ".");
+  const s = S.settings;
+  if ((to === "nano") === isNano()) return;
+  const live = { key: s.key, models: s.models, model: s.model, chatModel: s.chatModel }, st = s.stash || {};
+  s.key = st.key || "";
+  s.models = (st.models || "").trim() ? st.models : DEFAULT_MODELS.join("\n");
+  s.model = st.model || OR_MAIN;
+  s.chatModel = st.chatModel || OR_CHAT;
+  s.stash = live;
+  if (to === "nano") s.prov = "nano"; else delete s.prov;
+  credCache = null; priceMap = null; priceP = null;
+  save(); render();
 }
+const defChat = () => OR_CHAT;
+const chatList = () => CHAT_MODELS;
 const currentModel = () => { const l = S.settings.models.split("\n").map(x => x.trim()).filter(Boolean), m = S.settings.model; return m && l.includes(m) ? m : (l[0] || m || ""); };
 const getTemp = () => {
   const t = parseFloat(S.settings.temp);
@@ -451,24 +419,30 @@ function migrateSettings(st) {
     delete st.temp; delete st.chatTemp;
   }
   delete st.baseUrl; delete st.other;
-  if (st.prov !== "tr") st.prov = "or";
-  if (!st.chatModel || DEAD_MODELS.has(st.chatModel)) st.chatModel = defChatFor(st.prov);
-  if (st.model && DEAD_MODELS.has(st.model)) st.model = defMainFor(st.prov);
+  // TokenReply support was removed. While it was active, its key and models sat in the main fields and OpenRouter's under alt, so swap those back.
+  if (st.prov === "tr") {
+    const a = st.alt && typeof st.alt === "object" ? st.alt : {};
+    st.key = typeof a.key === "string" ? a.key : "";
+    st.models = typeof a.models === "string" && a.models.trim() ? a.models : DEFAULT_MODELS.join("\n");
+    st.model = a.model || OR_MAIN;
+    st.chatModel = a.chatModel || OR_CHAT;
+    delete st.temp; delete st.chatTemp;
+  }
+  delete st.alt;
+  // prov is "nano" when NanoGPT is active; absent means OpenRouter. stash holds the other provider's key and model fields.
+  if (st.prov !== "nano") delete st.prov;
+  if (st.stash && typeof st.stash === "object") ["key", "models", "model", "chatModel"].forEach(k => { if (typeof st.stash[k] !== "string") st.stash[k] = ""; });
+  else delete st.stash;
+  if (!st.chatModel || DEAD_MODELS.has(st.chatModel)) st.chatModel = OR_CHAT;
+  if (st.model && DEAD_MODELS.has(st.model)) st.model = OR_MAIN;
   if (st.models) {
     const cleaned = st.models.split("\n").map(x => x.trim()).filter(x => x && !DEAD_MODELS.has(x));
-    st.models = (cleaned.length ? cleaned : defModelsFor(st.prov)).join("\n");
+    st.models = (cleaned.length ? cleaned : DEFAULT_MODELS).join("\n");
   }
   if (st.styleV !== STYLE_VER) {
     if (!String(st.style || "").trim() || String(st.style).trim().startsWith(LEGACY_STYLE_HEAD)) st.style = DEFAULT_STYLE;
     st.styleV = STYLE_VER;
   }
-  const op = st.prov === "tr" ? "or" : "tr";
-  if (!st.alt || typeof st.alt !== "object") st.alt = {};
-  const a = st.alt;
-  if (typeof a.key !== "string") a.key = "";
-  if (typeof a.models !== "string" || !a.models.trim()) a.models = defModelsFor(op).join("\n");
-  if (!a.model || DEAD_MODELS.has(a.model)) a.model = defMainFor(op);
-  if (!a.chatModel || DEAD_MODELS.has(a.chatModel)) a.chatModel = defChatFor(op);
   return st;
 }
 function load() {
@@ -866,7 +840,7 @@ function backupNudge() {
 }
 // Call loadAllSnaps() first: without it, chapters whose history was never opened would export without their snapshots.
 function stateJson() {
-  const copy = JSON.parse(JSON.stringify(S)); copy.settings.key = ""; if (copy.settings.alt) copy.settings.alt.key = ""; delete copy.split;
+  const copy = JSON.parse(JSON.stringify(S)); copy.settings.key = ""; if (copy.settings.stash) copy.settings.stash.key = ""; delete copy.split;
   if (S.settings.bkSnaps !== false) copy.snaps = Object.fromEntries(snaps);
   return JSON.stringify(copy, null, 2);
 }
@@ -1079,16 +1053,16 @@ const estTok = s => { let n = 0; for (let i = 0; i < s.length; i++) n += s.charC
 const _wc = new WeakMap();
 const chWords = c => { const h = _wc.get(c); if (h && h.t === c.text) return h.n; const n = words(c.text); _wc.set(c, { t: c.text, n }); return n; };
 
-function pickModels(have, prov) {
+function pickModels(have) {
   return new Promise(res => {
-    const cat = MODEL_CATALOG[prov === "tr" ? "tr" : "or"].filter(m => !have.includes(m.id));
+    const cat = MODEL_CATALOG.filter(m => !have.includes(m.id));
     const picked = new Set(), custom = [];
     const d = document.createElement("dialog"); d.className = "sheet"; d.setAttribute("aria-label", "Add models");
     d.innerHTML = `<div class="sheet-h"><h3 style="flex:1">Add models</h3><button class="g ib" type="button" data-x aria-label="Close">${svg("close")}</button></div>
       <div class="sheet-b"><input type="search" data-q placeholder="Search models" autocomplete="off" aria-label="Search models">
       <div data-list style="margin-top:6px"></div>
       <label style="margin-top:12px">Custom model ID</label>
-      <div class="row" style="margin:0"><input class="grow" data-c placeholder="${prov === "tr" ? "e.g. claude-opus-4-6" : "vendor/model-name"}" autocomplete="off" autocapitalize="off" aria-label="Custom model ID"><button class="g" type="button" data-addc>Add</button></div>
+      <div class="row" style="margin:0"><input class="grow" data-c placeholder="vendor/model-name" autocomplete="off" autocapitalize="off" aria-label="Custom model ID"><button class="g" type="button" data-addc>Add</button></div>
       <div class="row" style="margin-top:14px"><button class="b" type="button" data-ok disabled>Add selected</button></div></div>`;
     document.body.appendChild(d);
     const list = d.querySelector("[data-list]"), ok = d.querySelector("[data-ok]"), q = d.querySelector("[data-q]");
@@ -1810,18 +1784,20 @@ let _cx;
 function updCtxSoon() { clearTimeout(_cx); _cx = setTimeout(updCtx, 250); }
 let priceMap = null, priceP = null;
 // OpenRouter's model list is large, so only the prices are kept, cached for a day in localStorage.
-const PRICE_KEY = KEY + ".prices", PRICE_TTL = 864e5;
+const priceKey = () => KEY + ".prices" + (isNano() ? ".nano" : ""), PRICE_TTL = 864e5;
 function loadPrices() {
-  if (isTR()) return Promise.resolve();
+  const nano = isNano(), pk = priceKey();
   if (!priceMap) try {
-    const c = JSON.parse(localStorage.getItem(PRICE_KEY) || "null");
+    const c = JSON.parse(localStorage.getItem(pk) || "null");
     if (c && Array.isArray(c.m) && Date.now() - c.t < PRICE_TTL) { priceMap = new Map(c.m.map(([id, p, q]) => [id, { p: p ?? NaN, c: q ?? NaN }])); return Promise.resolve(); }
   } catch (e) {}
-  if (!priceP) priceP = fetch("https://openrouter.ai/api/v1/models").then(r => r.ok ? r.json() : null).then(j => {
+  if (!priceP) priceP = fetch(nano ? NANO_BASE + "/models?detailed=true" : OR_BASE + "/models").then(r => r.ok ? r.json() : null).then(j => {
+    if (nano !== isNano()) { priceP = null; return; }   // provider was switched while this was loading
     if (j && Array.isArray(j.data)) {
-      const m = j.data.map(x => [x.id, parseFloat(x.pricing && x.pricing.prompt), parseFloat(x.pricing && x.pricing.completion)]);
+      const sc = nano ? 1e-6 : 1;   // OpenRouter prices are per token, NanoGPT's are per million tokens
+      const m = j.data.map(x => [x.id, parseFloat(x.pricing && x.pricing.prompt) * sc, parseFloat(x.pricing && x.pricing.completion) * sc]);
       priceMap = new Map(m.map(([id, p, q]) => [id, { p, c: q }]));
-      try { localStorage.setItem(PRICE_KEY, JSON.stringify({ t: Date.now(), m })); } catch (e) {}
+      try { localStorage.setItem(pk, JSON.stringify({ t: Date.now(), m })); } catch (e) {}
     }
     else priceP = null;
   }).catch(() => { priceP = null; });
@@ -1837,7 +1813,7 @@ const fmtCost = c => c < 0.005 ? "<$0.01" : "$" + c.toFixed(2);
 async function costGate(model, inTok, outTok, n, what) {
   await priceReady();
   const c = estCost(model, inTok, outTok, n);
-  if (c === null) return { ok: true, txt: isTR() ? ", cost estimate unavailable on TokenReply" : "" };
+  if (c === null) return { ok: true, txt: "" };
   const txt = ", est. " + fmtCost(c);
   const lim = parseFloat(S.settings.costWarn), th = Number.isFinite(lim) ? lim : 0.5;
   if (th > 0 && c > th) {
@@ -3031,6 +3007,13 @@ function redoGen(c) {
 /* ---------- Unified OpenRouter Fetch + Retry & SSE Streamer ---------- */
 let LAST_REQ = null;
 const msgText = m => typeof m.content === "string" ? m.content : (m.content || []).map(x => x.text || "").join("");
+function cacheNote(rec) {
+  const b = rec.body, m0 = b.messages && b.messages[0], marked = !!(m0 && Array.isArray(m0.content) && m0.content.some(x => x.cache_control));
+  const u = rec.usage, d = (u && u.prompt_tokens_details) || {}, f = n => n >= 1000 ? (n / 1000).toFixed(1) + "K" : String(n);
+  const rd = u ? (u.cache_read_input_tokens ?? d.cached_tokens ?? 0) : 0, wr = u ? (u.cache_creation_input_tokens ?? d.cache_write_tokens ?? 0) : 0;
+  if (!marked && !rd && !wr) return u ? " \u00b7 no cache used" : "";
+  return " \u00b7 cache " + (marked ? "requested" : "automatic") + (u ? ": " + f(rd) + " read, " + f(wr) + " written" + (!rd && !wr ? " (prompt may be under the model's minimum size, or the cache expired)" : "") : "");
+}
 function promptSections(body) {
   const out = [], ms = (body && body.messages) || [];
   ms.forEach((m, i) => {
@@ -3049,7 +3032,7 @@ async function showLastPrompt() {
   const b = LAST_REQ.body, secs = promptSections(b), total = secs.reduce((n, x) => n + x.tok, 0), fmt = n => n >= 1000 ? (n / 1000).toFixed(1) + "K" : String(n);
   const cost = estCost(b.model, total, 0);
   const html = secs.map(x => `<details style="margin:6px 0"><summary style="cursor:pointer"><b>${esc(x.name)}</b> · ~${fmt(x.tok)} tok</summary><pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:38vh;overflow:auto;background:var(--panel,transparent);padding:8px;border-radius:8px;margin:6px 0">${esc(x.text)}</pre></details>`).join("");
-  const info = `${b.model} · ~${fmt(total)} tokens in${cost != null ? " (about $" + cost.toFixed(3) + " for input)" : ""} · max reply ${fmt(b.max_tokens || 0)}${"temperature" in b ? " · temp " + b.temperature : ""}${b.reasoning ? " · thinking " + (b.reasoning.effort || "on") : ""} · sent ${new Date(LAST_REQ.at).toLocaleTimeString()}. Token counts are estimates.`;
+  const info = `${b.model} · ~${fmt(total)} tokens in${cost != null ? " (about $" + cost.toFixed(3) + " for input)" : ""} · max reply ${fmt(b.max_tokens || 0)}${"temperature" in b ? " · temp " + b.temperature : ""}${b.reasoning ? " · thinking " + (b.reasoning.effort || "on") : ""}${cacheNote(LAST_REQ)} · sent ${new Date(LAST_REQ.at).toLocaleTimeString()}. Token counts are estimates.`;
   const r = await askChoice("Last prompt sent", info, [{ id: "cp", label: "Copy all", cls: "g" }, { id: "ok", label: "Close", cls: "b" }], html);
   if (r === "cp") { try { await navigator.clipboard.writeText(secs.map(x => "### " + x.name + "\n" + x.text).join("\n\n")); setStatus("Prompt copied."); } catch (e) { setStatus("Couldn't copy. Open a section and select the text.", "err"); } }
 }
@@ -3074,7 +3057,13 @@ async function fetchOR(body, key, signal) {
   if (/^anthropic\//i.test(canonModel(body.model)) && body.reasoning && body.reasoning.effort !== "none" && "temperature" in body) {
     body = { ...body }; delete body.temperature;
   }
-  LAST_REQ = { at: Date.now(), body };
+  if (isNano()) {
+    if (body.stream && !body.stream_options) body = { ...body, stream_options: { include_usage: true } };
+    // NanoGPT sets the Claude cache lifetime from this helper. explicitCacheControl keeps it to our own marker, with no extra automatic cache points.
+    const m0 = body.messages && body.messages[0];
+    if (cacheTtl() === "1h" && !body.promptCaching && m0 && Array.isArray(m0.content) && m0.content.some(x => x.cache_control)) body = { ...body, promptCaching: { enabled: true, ttl: "1h", explicitCacheControl: true } };
+  }   // NanoGPT only reports usage (cache hits) when asked
+  const rec = LAST_REQ = { at: Date.now(), body };
   const sleep = ms => new Promise((res, rej) => {
     const t = setTimeout(res, ms);
     if (signal) signal.addEventListener("abort", () => { clearTimeout(t); rej(new DOMException("Aborted", "AbortError")); }, { once: true });
@@ -3091,7 +3080,7 @@ async function fetchOR(body, key, signal) {
     try {
       r = await fetch(apiBase() + "/chat/completions", {
         method: "POST", signal,
-        headers: isTR() ? { "Content-Type": "application/json", "Authorization": "Bearer " + key } : { "Content-Type": "application/json", "Authorization": "Bearer " + key, "X-Title": "Fic Workbench" },
+        headers: isNano() ? { "Content-Type": "application/json", "Authorization": "Bearer " + key } : { "Content-Type": "application/json", "Authorization": "Bearer " + key, "X-Title": "Fic Workbench" },
         body: JSON.stringify(body)
       });
     } catch (e) {
@@ -3102,7 +3091,7 @@ async function fetchOR(body, key, signal) {
       if (!early) { const le = new Error("The connection dropped while " + provName() + " was working. It may still have been billed, so check your provider's activity before trying again."); le.net = true; throw le; }
       throw netErr();
     }
-    if (r.ok) return r;
+    if (r.ok) { r.rec = rec; return r; }
     if (attempt < 2 && RETRY_STATUS.includes(r.status)) {
       const ra = parseFloat(r.headers.get("retry-after")), wait = Number.isFinite(ra) ? Math.min(10000, Math.max(500, ra * 1000)) : [1500, 4000][attempt];
       setStatus((r.status === 429 ? "Rate limited" : "Server busy") + ", retrying (" + (attempt + 2) + "/3)\u2026");
@@ -3124,6 +3113,7 @@ async function streamOR(body, key, signal, onDelta) {
     if (!d || d === "[DONE]") return;
     let j; try { j = JSON.parse(d); } catch (e) { return; }
     if (j.error) { err = j.error.message || JSON.stringify(j.error).slice(0, 200); return; }
+    if (j.usage && r.rec) r.rec.usage = j.usage;
     const ch = j.choices && j.choices[0];
     if (!ch) return;
     if (ch.finish_reason) finish = ch.finish_reason;
@@ -3346,13 +3336,13 @@ async function fixDraft(f, x, btn) {
 // Returns [state, snapshotsMap]
 function normalize(d) {
   if (!d || !Array.isArray(d.fics)) throw new Error("Not a Fic Workbench file");
-  const cur = S.settings, curP = cur.prov === "tr" ? "tr" : "or", fileP = d.settings && d.settings.prov === "tr" ? "tr" : "or";
+  const cur = S.settings, bNano = !!(d.settings && d.settings.prov === "nano");
   const ds = Object.assign({}, cur, d.settings || {}); delete ds.baseUrl; delete ds.other;
-  const inAlt = Object.assign({}, (d.settings && d.settings.alt) || {}), curAlt = cur.alt ? cur.alt.key || "" : "";
-  ds.prov = fileP;
-  if (fileP === curP) { ds.key = cur.key; inAlt.key = curAlt; } else { ds.key = curAlt; inAlt.key = cur.key; }
-  ds.alt = inAlt;
   d.settings = migrateSettings(ds);
+  d.settings.key = cur.key;   // backups never carry keys, so keep this device's
+  if (bNano !== (cur.prov === "nano")) ["models", "model", "chatModel"].forEach(k => { d.settings[k] = cur[k]; });   // the backup's model IDs belong to the other provider
+  if (cur.prov === "nano") d.settings.prov = "nano"; else delete d.settings.prov;
+  if (cur.stash) d.settings.stash = cur.stash; else delete d.settings.stash;
   d.library = (Array.isArray(d.library) ? d.library : []).filter(x => x && typeof x.name === "string" && typeof x.text === "string").map(x => ({ id: x.id || uid(), type: TYPES.includes(x.type) ? x.type : "lore", name: x.name, aliases: String(x.aliases || ""), pin: !!x.pin, cs: !!x.cs, text: x.text, from: String(x.from || ""), at: +x.at || 0 }));
   const ids = new Set();
   d.fics.forEach(f => {
@@ -3436,14 +3426,18 @@ function buildContext(f, c, extra, chat, all) {
   return { system, sysA, sysB, dropped, droppedNames, used, cap: BIBLE_CAP, idle: f.bible.filter(e => (e.name || e.text) && !need.includes(e) && !hit.includes(e)).map(e => e.name || "(unnamed)"), unsum, names: picked.map(e => e.name || "(unnamed)"), nsum: before.filter(x => x.summary.trim()).length, nsrc: useSrc ? srcOn.length : 0, srcTok: estTok(srcBlock) };
 }
 
+// NanoGPT caches Claude through inline cache_control markers (5 minute default) and caches Gemini, OpenAI and most open models implicitly, so markers only go on Claude there.
+const cacheMarkable = (model, nano) => /^anthropic\//i.test(canonModel(model)) || (!nano && /^google\//i.test(canonModel(model)));
+// Cache lifetime for Claude: 1 hour costs more to write (2x vs 1.25x) but survives the long gaps between generations. Reads cost the same.
+const cacheTtl = () => S.settings.cacheTtl === "5m" ? "5m" : "1h";
 function mkMsgs(model, system, parts, user) {
-  const sys = parts && /^(anthropic|google)\//i.test(model)
-    ? { role: "system", content: [{ type: "text", text: parts[0], cache_control: { type: "ephemeral" } }].concat(parts[1] ? [{ type: "text", text: parts[1] }] : []) }
+  const sys = parts && cacheMarkable(model, isNano())
+    ? { role: "system", content: [{ type: "text", text: parts[0], cache_control: (!isNano() && cacheTtl() === "1h") ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" } }].concat(parts[1] ? [{ type: "text", text: parts[1] }] : []) }
     : { role: "system", content: system };
   return [sys, { role: "user", content: user }];
 }
 function extraParams(model, mode, think) {
-  const o = mode === "sum" || isTR() || /^(anthropic|openai|google|x-ai)\//i.test(model) ? {} : { min_p: 0.05 }; // min_p is not in TokenReply's listed parameters
+  const o = mode === "sum" || /^(anthropic|openai|google|x-ai)\//i.test(model) ? {} : { min_p: 0.05 };
   if (mode !== "sum" && think) {
     if (think === "off") o.reasoning = { effort: "none", exclude: true };
     else if (["low", "medium", "high"].includes(think)) o.reasoning = { effort: think };
@@ -3887,6 +3881,29 @@ async function runSelfTest() {
     const names = (x.names || []).join("|");
     ok(names.includes("Hinata") && names.includes("World rule"), "expected Hinata and pinned rule, got: " + names);
     ok(!names.includes("Rose"), "case-sensitive entry should not match lowercase 'rose'");
+  });
+  T("Settings saved with TokenReply active migrate back to OpenRouter", () => {
+    const m = migrateSettings({ prov: "tr", key: "tr-key", models: "glm-5.2", model: "glm-5.2", chatModel: "glm-5.2", temp: 1.2, alt: { key: "sk-or-x", models: "z-ai/glm-5.2", model: "z-ai/glm-5.2", chatModel: "anthropic/claude-haiku-5.5" } });
+    eq(m.key, "sk-or-x"); eq(m.model, "z-ai/glm-5.2"); eq(m.models, "z-ai/glm-5.2"); eq(m.temp, undefined); eq(m.prov, undefined); eq(m.alt, undefined);
+    const bare = migrateSettings({ prov: "tr", key: "tr-key", models: "glm-5.2", model: "glm-5.2", chatModel: "glm-5.2" });
+    eq(bare.key, ""); eq(bare.model, OR_MAIN); eq(bare.chatModel, OR_CHAT);
+    const or = migrateSettings({ prov: "or", key: "k", models: "a/b", model: "a/b", alt: { key: "old" } });
+    eq(or.key, "k"); eq(or.alt, undefined);
+  });
+  T("Prompt caching marks Claude on both providers, Gemini only on OpenRouter", () => {
+    ok(cacheMarkable("anthropic/claude-sonnet-5.5", true) && cacheMarkable("anthropic/claude-sonnet-5.5:thinking", false), "claude should be marked");
+    ok(cacheMarkable("google/gemini-3.8-flash", false) && !cacheMarkable("google/gemini-4-argon", true), "gemini marker rule");
+    ok(!cacheMarkable("deepseek/deepseek-v3.2", true) && !cacheMarkable("z-ai/glm-5.2", false), "open models are not marked");
+    const m = mkMsgs("anthropic/claude-sonnet-5.5", "AB", ["A", "B"], "u")[0];
+    ok(Array.isArray(m.content) && m.content[0].text === "A" && m.content[0].cache_control.type === "ephemeral" && !m.content[1].cache_control, "stable part carries the marker, Bible part does not");
+    eq(mkMsgs("deepseek/deepseek-v3.2", "AB", ["A", "B"], "u")[0].content, "AB");
+    ok(cacheTtl() === "1h" && m.content[0].cache_control.ttl === "1h", "OpenRouter marker defaults to a 1 hour lifetime");
+    ok(cacheNote({ body: { messages: [m] }, usage: { cache_read_input_tokens: 1500, cache_creation_input_tokens: 0 } }).includes("1.5K read"), "usage note");
+  });
+  T("Provider settings survive migration", () => {
+    const n = migrateSettings({ prov: "nano", key: "n", models: "a/b", model: "a/b", stash: { key: "o", models: "c/d", model: "c/d", chatModel: "c/d" } });
+    eq(n.prov, "nano"); eq(n.stash.key, "o"); eq(n.stash.models, "c/d");
+    eq(migrateSettings({ prov: "bogus", key: "k", stash: "x" }).prov, undefined); eq(migrateSettings({ key: "k", stash: "x" }).stash, undefined);
   });
   T("Style migration keeps a custom style", () => {
     const keep = migrateSettings({ style: "My own style", styleV: 1 }); eq(keep.style, "My own style");
@@ -4412,11 +4429,19 @@ async function chatStream(f, c, u, a, prevText, isNewUser) {
 async function fetchCredits() {
   const el = $("orCred"), btn = $("chkCred"), key = S.settings.key.trim();
   if (!el) return;
-  if (isTR()) { el.textContent = "Balance check isn't available for TokenReply. See your TokenReply console."; return; }
   if (!key) { credCache = null; el.textContent = "Add your API key above to check remaining credits."; return; }
-  el.textContent = "Checking OpenRouter balance…";
+  el.textContent = "Checking " + provName() + " balance…";
   if (btn) btn.disabled = true;
   try {
+    if (isNano()) {
+      const rn = await fetch("https://nano-gpt.com/api/check-balance", { method: "POST", headers: { "x-api-key": key } });
+      if (!rn.ok) throw new Error("HTTP " + rn.status);
+      const jn = await rn.json(), usd = parseFloat(jn && jn.usd_balance);
+      if (!Number.isFinite(usd)) throw new Error("Unexpected response");
+      credCache = `Balance: $${usd.toFixed(2)}`;
+      if ($("orCred")) $("orCred").textContent = credCache;
+      return;
+    }
     const r = await fetch("https://openrouter.ai/api/v1/credits", { headers: { "Authorization": "Bearer " + key } });
     if (r.ok) {
       const j = await r.json();
@@ -4449,13 +4474,17 @@ function viewSettings(m) {
   const s = S.settings, curTh = s.theme || "warm", curFont = s.font || "serif";
   const themes = [["warm", "Auto (Warm)"], ["warm-light", "Warm Light"], ["white", "Pure White"], ["warm-dark", "Warm Dark"], ["amoled", "AMOLED Black"]];
   m.innerHTML = `<h2>Settings</h2>
-  <details class="sec" data-k="api" ${secOpen("api")}><summary>Provider & API key<span class="hint" id="keyHint">${esc(provName())} · ${s.key.trim() ? "key saved" : "no key"}</span></summary>
+  <details class="sec" data-k="api" ${secOpen("api")}><summary>API key<span class="hint" id="keyHint">${esc(provName())} · ${s.key.trim() ? "key saved" : "no key"}</span></summary>
   <label>Provider</label>
-  <div class="seg" id="provSeg" role="group" aria-label="API provider"><button type="button" data-pv="or" aria-pressed="${!isTR()}">OpenRouter</button><button type="button" data-pv="tr" aria-pressed="${isTR()}">TokenReply</button></div>
-  <label for="k">${provName()} API key (stored only in this browser) <a href="${isTR() ? "https://www.tokenreply.com/console" : "https://openrouter.ai/keys"}" target="_blank" rel="noopener" style="color:var(--acctx)">Get a key</a></label>
-  <input id="k" type="password" autocomplete="off" value="${esc(s.key)}" placeholder="${isTR() ? "sk-..." : "sk-or-..."}">
-  <div class="mute" style="font-size:13px;margin:6px 0 0">Both keys (OpenRouter and TokenReply) are stored only on this device, in this browser\u2019s storage. A key is sent only to the provider you have selected, and never appears in backups or exports. Anyone who can open this browser profile can read them, so avoid using the app on a shared device. \u201cDelete all\u201d in the Danger zone erases both.</div>
-  <div class="row" style="margin:6px 0 12px"><span id="orCred" class="mute grow">${esc(isTR() ? "Balance check isn't available for TokenReply. See your TokenReply console." : credCache || (s.key.trim() ? "Checking OpenRouter balance…" : "Add your API key above to check remaining credits."))}</span><button class="g" id="chkCred" type="button"${isTR() ? " hidden" : ""} style="padding:4px 10px;font-size:13px">Refresh credits</button></div>
+  <div class="seg" id="provSeg" role="group" aria-label="Provider"><button type="button" data-pv="or" aria-pressed="${!isNano()}">OpenRouter</button><button type="button" data-pv="nano" aria-pressed="${isNano()}">NanoGPT</button></div>
+  <label for="k">${provName()} API key (stored only in this browser) <a href="${isNano() ? "https://nano-gpt.com/api" : "https://openrouter.ai/keys"}" target="_blank" rel="noopener" style="color:var(--acctx)">Get a key</a></label>
+  <input id="k" type="password" autocomplete="off" value="${esc(s.key)}" placeholder="${isNano() ? "sk-nano-..." : "sk-or-..."}">
+  <label style="margin-top:12px">Claude cache lifetime</label>
+  <div class="seg" id="ttlSeg" role="group" aria-label="Claude cache lifetime"><button type="button" data-ttl="5m" aria-pressed="${cacheTtl() === "5m"}">5 minutes</button><button type="button" data-ttl="1h" aria-pressed="${cacheTtl() === "1h"}">1 hour</button></div>
+  <div class="mute" style="font-size:13px;margin:6px 0 0">Claude caches your style, premise and chapter summaries between generations and chats. Reads are cheap either way. Writing costs 1.25x the normal input price for 5 minutes or 2x for 1 hour, so 1 hour pays off if you pause more than 5 minutes between requests.</div>
+  ${isNano() ? `<div class="mute" style="font-size:13px;margin:6px 0 0">NanoGPT caches other model families automatically when it can. Use \u201cLast prompt\u201d to see how many tokens were read from cache. NanoGPT bills requests with explicit Claude cache controls pay-as-you-go, so they do not use a subscription allowance.</div>` : ""}
+  <div class="mute" style="font-size:13px;margin:6px 0 0">Your key is stored only on this device, in this browser\u2019s storage. It is sent only to ${provName()} and never appears in backups or exports. Anyone who can open this browser profile can read it, so avoid using the app on a shared device. \u201cDelete all\u201d in the Danger zone erases it.</div>
+  <div class="row" style="margin:6px 0 12px"><span id="orCred" class="mute grow">${esc(credCache || (s.key.trim() ? "Checking " + provName() + " balance…" : "Add your API key above to check remaining credits."))}</span><button class="g" id="chkCred" type="button" style="padding:4px 10px;font-size:13px">Refresh credits</button></div>
   </details>
   <details class="sec" data-k="look" ${secOpen("look")}><summary>Appearance & typography</summary>
   <label>Color palette</label>
@@ -4495,7 +4524,8 @@ function viewSettings(m) {
   m.querySelectorAll("details.sec").forEach(d => { d.ontoggle = () => { if (d.open) secState.add(d.dataset.k); else secState.delete(d.dataset.k); }; });
   let kt;
   $("k").oninput = e => { s.key = e.target.value; credCache = null; if ($("keyHint")) $("keyHint").textContent = provName() + " · " + (s.key.trim() ? "key saved" : "no key"); save(); clearTimeout(kt); kt = setTimeout(fetchCredits, 600); };
-  $("provSeg").onclick = e => { const b = e.target.closest("button"); if (b) switchProv(b.dataset.pv); };
+  $("provSeg").onclick = e => { const b = e.target.closest("button"); if (b && b.getAttribute("aria-pressed") !== "true") switchProv(b.dataset.pv); };
+  $("ttlSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; s.cacheTtl = b.dataset.ttl; $("ttlSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); save(); };
   $("chkCred").onclick = fetchCredits;
   if (s.key.trim()) fetchCredits();
   $("thSeg").onclick = e => {
@@ -4516,7 +4546,7 @@ function viewSettings(m) {
     const ids = modelLines(), h = $("mHint"); if (h) h.textContent = ids.length + " models";
     box.innerHTML = ids.length ? "" : '<div class="empty">No models yet. Tap Add model.</div>';
     ids.forEach(id => {
-      const c = MODEL_CATALOG[s.prov === "tr" ? "tr" : "or"].find(x => x.id === id), t = tierOf(id);
+      const c = MODEL_CATALOG.find(x => x.id === id), t = tierOf(id);
       const d = document.createElement("div"); d.className = "brow"; d.style.cursor = "default";
       d.innerHTML = `<span class="bmain"><span class="bn">${esc(prettyModel(id))}</span><span class="bp">${esc(id)}${c && c.note ? " \u00b7 " + esc(c.note) : ""}</span></span><span class="bside">${t ? `<span class="bt on">${esc(t)}</span>` : ""}${id === s.model ? '<span class="bt">writing</span>' : ""}${id === s.chatModel ? '<span class="bt">chat</span>' : ""}</span><button class="g ib" type="button" aria-label="Remove ${esc(prettyModel(id))}">${svg("close")}</button>`;
       d.querySelector("button").onclick = () => {
@@ -4529,7 +4559,7 @@ function viewSettings(m) {
     });
   };
   $("addM").onclick = async () => {
-    const have = modelLines(), ids = await pickModels(have, s.prov);
+    const have = modelLines(), ids = await pickModels(have);
     if (!ids || !ids.length) return;
     s.models = have.concat(ids.filter(x => !have.includes(x))).join("\n");
     if (!s.model) s.model = modelLines()[0];
@@ -4539,9 +4569,9 @@ function viewSettings(m) {
   drawMList();
   $("gs").oninput = e => { s.style = e.target.value; save(); };
   $("defM").onclick = () => {
-    const dm = defModelsFor(s.prov);
+    const dm = DEFAULT_MODELS;
     s.models = dm.join("\n");
-    if (!s.model || !dm.includes(s.model)) { s.model = defMainFor(s.prov); s.temp = defaultTempFor(s.model, "gen"); }
+    if (!s.model || !dm.includes(s.model)) { s.model = OR_MAIN; s.temp = defaultTempFor(s.model, "gen"); }
     $("ml").value = s.models; save(); drawMList(); setStatus("Updated to recommended active models.");
   };
   $("defS").onclick = async () => {
