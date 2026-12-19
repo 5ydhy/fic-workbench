@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wdZpNVSOxlryRnxs45YCyv8KPFEaWvK98FuZ//KlHw8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DC0rYxJbhv3vtbcM4hRIypp+aem1JAKC6tRgLv6I7fM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -721,7 +721,7 @@ function hydrate(o) {
       if (!Array.isArray(c.rejected)) c.rejected = [];
     });
   });
-  baseSums(d.fics);
+  baseSums(d.fics); d.fics.forEach(linkRefs);
   return [d, m, sm, xs];
 }
 const fxOf = f => {
@@ -1552,7 +1552,8 @@ function entEditor(f, en, m) {
   $q('[data-a="more"]').onclick = e => { const xr = $q(".xrow"); xr.hidden = !xr.hidden; e.currentTarget.setAttribute("aria-expanded", String(!xr.hidden)); };
   $q('[data-a="del"]').onclick = () => {
     const at = f.bible.indexOf(en); f.bible = f.bible.filter(x => x.id !== en.id); bibleOpen = null; save(true); viewBible(m);
-    setStatus("Deleted entry" + (en.name ? " \u201c" + en.name + "\u201d" : "") + ".", "info", { label: "Undo", fn: () => { f.bible.splice(Math.min(at, f.bible.length), 0, en); save(true); if (tab === "bible") viewBible(m); } });
+    const used = en.type === "character" && ((f.bonds || []).some(x => x.a.e === en.id || x.b.e === en.id) || (f.secrets || []).some(x => [x.own].concat(x.who, x.bel || []).some(w => w && w.e === en.id)) || f.chapters.some(c => (c.pov && c.pov.e === en.id) || (c.state || []).some(w => w.e === en.id)));
+    setStatus("Deleted entry" + (en.name ? " \u201c" + en.name + "\u201d" : "") + "." + (used ? " Their bonds, secrets, status and point of view keep the name, and connect again if you add them back." : ""), "info", { label: "Undo", fn: () => { f.bible.splice(Math.min(at, f.bible.length), 0, en); save(true); if (tab === "bible") viewBible(m); } });
   };
   requestAnimationFrame(() => autoFit($q(".tx")));
   return d;
@@ -2532,7 +2533,7 @@ async function tidyBible(f) {
     setStatus(`${items.length} suggestion${items.length === 1 ? "" : "s"} ready.`);
     const picked = await reviewTidy(items);
     if (!picked || !picked.length) return setStatus("No bible changes applied.");
-    const snap = JSON.parse(JSON.stringify(f.bible)); let nm = 0, nr = 0, nd = 0;
+    const snap = refSnap(f); let nm = 0, nr = 0, nd = 0;
     picked.forEach(it => {
       const es = it.olds.filter(e => f.bible.includes(e)); if (!es.length) return;
       if (it.action === "remove") { f.bible = f.bible.filter(e => !es.includes(e)); nd++; }
@@ -2546,17 +2547,48 @@ async function tidyBible(f) {
         if (later.length) { const upTo = i => olds0.filter((_, j) => fr[j] <= i).filter(Boolean).join("\n"); k.text = upTo(first); k.vers = later.map((i, j) => ({ id: uid(), ch: f.chapters[i].id, text: j === later.length - 1 ? it.text : upTo(i), ev: evFor(f, f.chapters[i].id) })); }
         if (first > 0) { k.from = f.chapters[first].id; k.fev = evFor(f, k.from); } else { delete k.from; delete k.fev; }
         k.aliases = oldName && oldName !== it.name ? mergeAliases(al, oldName) : al;
-        f.bible = f.bible.filter(e => e === k || !es.includes(e)); nm++;
+        const olds = es.map(e => ({ id: e.id, name: e.name })); olds[0] = k; f.bible = f.bible.filter(e => e === k || !es.includes(e)); joinRefs(f, olds, k); nm++;
       }
     });
     save(true);
-    setStatus(`Bible tidied: ${nm} merged, ${nr} tightened, ${nd} removed.`, "info", { label: "Undo", fn: () => { f.bible = snap; save(true); if (tab === "bible") render(); else updCtx(); } });
+    setStatus(`Bible tidied: ${nm} merged, ${nr} tightened, ${nd} removed.`, "info", { label: "Undo", fn: () => { refBack(f, snap); save(true); if (tab === "bible") render(); else updCtx(); } });
     if (tab === "bible") render(); else updCtx();
   } catch (e) {
     const ab = e.name === "AbortError";
     setStatus(ab ? "Stopped. The bible is unchanged." : "Couldn't tidy the bible: " + e.message, ab ? "info" : "err");
   } finally { setFix(null); }
 }
+// A bond, secret, status or point of view saved with only a name gets the entry's id when the name means exactly one character, so renaming that entry later keeps the link.
+function linkRefs(f) {
+  const fix = w => { if (!w || w.e || typeof w.name !== "string" || ambName(f, w.name)) return; const e = findChar(f, w.name); if (e) w.e = e.id; };
+  (f.bonds || []).forEach(x => { fix(x.a); fix(x.b); });
+  (f.secrets || []).forEach(x => { if (x.own && !x.own.none) fix(x.own); x.who.forEach(fix); (x.bel || []).forEach(fix); });
+  f.chapters.forEach(c => { fix(c.pov); (c.povs || []).forEach(y => fix(y.pov)); (c.state || []).forEach(fix); });
+}
+/* After merging entries into k: everything that pointed at the others now points at k. Two bonds for the same direction become one (k's own views win
+   where both have one for the same chapter), a pair of k with itself goes, and a person listed twice in a secret or a chapter's status keeps their first row. */
+function joinRefs(f, olds, k) {
+  const gone = new Set(olds.filter(e => e !== k).map(e => e.id)), names = new Set(olds.map(e => nkey(e.name))), mv = w => { if (w && ((w.e && gone.has(w.e)) || (!w.e && names.has(nkey(w.name))))) { w.e = k.id; w.name = k.name; } return w; };
+  const was = new Set((f.bonds || []).filter(x => (x.a.e === k.id) || (x.b.e === k.id)));
+  (f.bonds || []).forEach(x => { mv(x.a); mv(x.b); });
+  const byDir = new Map(); let bonds = [];
+  (f.bonds || []).forEach(x => {
+    if (stKey(f, x.a) === stKey(f, x.b)) return; const d = stKey(f, x.a) + ">" + stKey(f, x.b), y = byDir.get(d);
+    if (!y) { byDir.set(d, x); bonds.push(x); return; }
+    const [main, other] = was.has(x) && !was.has(y) ? [x, y] : [y, x]; if (main === x) { bonds[bonds.indexOf(y)] = x; byDir.set(d, x); }
+    other.steps.forEach(s => { if (!main.steps.some(t => t.ch === s.ch)) main.steps.push(s); });
+  });
+  if (f.bonds) { if (bonds.length) f.bonds = bonds; else delete f.bonds; }
+  const once = (a, key) => { const seen = new Set(); return a.filter(w => { const q = key(w); if (seen.has(q)) return false; seen.add(q); return true; }); };
+  (f.secrets || []).forEach(x => {
+    mv(x.own); x.who.forEach(mv); (x.bel || []).forEach(mv);
+    x.who = once(x.who.slice().sort((a, b) => (a.ch ? chIdx(f, a.ch) : -1) - (b.ch ? chIdx(f, b.ch) : -1)), w => stKey(f, w));   // the earliest time they knew
+    if (x.bel) x.bel = once(x.bel, w => stKey(f, w) + "@" + w.ch);
+  });
+  f.chapters.forEach(c => { mv(c.pov); (c.povs || []).forEach(y => mv(y.pov)); if (c.state) { const mine = new Set(c.state.filter(w => w.e === k.id)); c.state.forEach(mv); c.state = once(c.state.filter(w => mine.has(w)).concat(c.state.filter(w => !mine.has(w))), w => stKey(f, w)); } if (c.skip) c.skip = [...new Set(c.skip.map(id => gone.has(id) ? k.id : id))]; });
+}
+const refSnap = f => JSON.parse(JSON.stringify({ bible: f.bible, bonds: f.bonds, secrets: f.secrets, ch: f.chapters.map(c => ({ pov: c.pov, povs: c.povs, state: c.state, skip: c.skip })) }));
+function refBack(f, x) { f.bible = x.bible; ["bonds", "secrets"].forEach(k => { if (x[k] === undefined) delete f[k]; else f[k] = x[k]; }); f.chapters.forEach((c, i) => { const y = x.ch[i]; if (!y) return; ["pov", "povs", "state", "skip"].forEach(k => { if (y[k] === undefined) delete c[k]; else c[k] = y[k]; }); }); }
 // Turns the model's secret items into review items. Only what is new is kept.
 function secretItems(f, c, arr, quote, secs) {
   const ix = f.chapters.indexOf(c), used = new Set();
@@ -4283,7 +4315,7 @@ function normalize(d) {
       { const a = (Array.isArray(c.vOk) ? c.vOk : []).filter(x => x && typeof x.q === "string").map(x => ({ q: x.q, p: String(x.p || "") })).slice(-40); if (a.length) c.vOk = a; else delete c.vOk; } });
     f.chat.forEach(m => { m.role = m.role === "assistant" ? "assistant" : "user"; m.content = String(m.content ?? ""); if (m.ch && !f.chapters.some(c => c.id === m.ch)) m.ch = f.chapters[0]?.id || ""; });
   });
-  baseSums(d.fics);
+  baseSums(d.fics); d.fics.forEach(linkRefs);
   const sm = new Map();
   if (d.snaps && typeof d.snaps === "object") Object.entries(d.snaps).forEach(([id, a]) => {
     if (!ids.has(id) || !Array.isArray(a)) return;
