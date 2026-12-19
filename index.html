@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BL8I67laRrHLhhfTuqu0EUp2JY/MIVHHQ8qSR2uQnvo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ep9Xy2Q+ldvNPUItAZQ8Jokue69TSVapS04VLyje+DI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -251,6 +251,9 @@ body.typing .planbar{display:none}
 .planfoot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));margin:16px -14px 0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);flex-wrap:nowrap}
 @media (max-width:520px){.cmd-tools:has(#nxt) :is(#scanBtn,#nxt) span{display:none}}
 .when{color:var(--acctx)!important;font-weight:500}
+.brow .bond2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#bondWho{margin:2px 0 4px}
+.brow .bond2>b:first-child{color:var(--ink);font-weight:500}
 .btabs{position:sticky;top:-14px;z-index:5;display:flex;gap:2px;margin:-14px -14px 12px;padding:8px 8px 0;background:var(--bg);border-bottom:1px solid var(--line)}
 .btabs button{flex:1 1 0;min-width:0;min-height:52px;padding:6px 2px 8px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);font-size:14.5px;line-height:1.3;cursor:pointer}
 .btabs button[aria-pressed=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--acc)}
@@ -259,7 +262,7 @@ body.typing .planbar{display:none}
 .bhead{margin:0 0 2px;flex-wrap:nowrap}.bhead h2{margin:0}
 .bhelp{margin:8px 0;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.5}
 [data-bt] .empty{padding:28px 12px}
-#bchips button[aria-pressed=true]{background:var(--soft)}
+#bchips button[aria-pressed=true],#bondWho button[aria-pressed=true]{background:var(--soft)}
 .bgrp{margin:18px 0 6px;font-size:14px;font-weight:600;color:var(--mute)}
 .rows{margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
 .bgrp+.rows{margin-top:0}
@@ -1433,7 +1436,7 @@ function viewBibleNow(m) {
   <section ${bt("secrets")}><div class="row bhead"><h2 class="grow">Secrets</h2><button class="g ib" type="button" data-help="secrets" aria-expanded="false" aria-label="How this works" title="How this works">${svg("help")}</button><button class="b" id="addSec" type="button">Add secret</button></div>
     <div class="mute">Who knows what, and from when.</div><div class="mute bhelp" data-h="secrets" hidden>Say whose secret it is and they\u2019re listed as knowing it. If they don\u2019t know it themselves, change or remove their row. List who knows each secret and the chapter where they find out. When someone involved is in the scene, the AI is told who knows, who finds out in this chapter, and who must not know yet. You can also note who suspects the truth, and who believes something false. Someone with a false belief acts on it until they learn better. Set when the reader finds out and the AI keeps the secret out of the narration until then. List the clues you plant, and you\u2019ll see \u201cno setup\u201d if a reveal has none in an earlier chapter.</div><div id="secs"></div></section>
   <section ${bt("bonds")}><div class="row bhead"><h2 class="grow">Bonds</h2><button class="g ib" type="button" data-help="bonds" aria-expanded="false" aria-label="How this works" title="How this works">${svg("help")}</button><button class="g" id="sugBond" type="button">Suggest</button><button class="b" id="addBond" type="button">Add pair</button></div>
-    <div class="mute" id="bondSub"></div><div class="mute bhelp" data-h="bonds" hidden>Each side is separate and can change at any chapter, in any direction. The AI gets a pair only when both are in the scene. It keeps the old view until the change happens in the text, and never sees what you planned for later. If a Bible entry says something different about the pair, this wins.</div><div id="bonds"></div></section>
+    <div class="mute" id="bondSub"></div><div class="mute bhelp" data-h="bonds" hidden>Pick a character to see their bonds. Each side is separate: it has one current view, and older ones are folded away. Add a turning point only when something lasting changes, in any direction. A scan can refine the current view or start a turning point, and you choose which. The short labels are only for this list. The AI gets a pair only when both are in the scene. It keeps the old view until the change happens in the text, and never sees what you planned for later. If a Bible entry says something different about the pair, this wins.</div><div id="bonds"></div></section>
   <section ${bt("status")}><div class="row bhead"><h2 class="grow">Status</h2><button class="g ib" type="button" data-help="status" aria-expanded="false" aria-label="How this works" title="How this works">${svg("help")}</button><button class="b" id="stUpd" type="button">Update</button></div>
     <div class="mute">Where everyone is, and what shape they\u2019re in.</div><div class="mute bhelp" data-h="status" hidden>Each chapter can record where characters end up, what shape they are in, and what they carry. The next chapter starts from that. Anyone you don\u2019t update keeps their last status. Only characters in the scene are sent.</div><div id="stat"></div></section>
   <section ${bt("story")}>
@@ -1525,7 +1528,7 @@ function entEditor(f, en, m) {
   const d = document.createElement("div"); d.className = "item";
   d.innerHTML = `<input class="nm" placeholder="Name (e.g. Ruby Rose)" value="${esc(en.name)}" aria-label="Entry name" style="font-weight:600">
     <div class="row" style="margin:8px 0 0"><select class="ty grow" aria-label="Entry type">${TYPES.map(t => `<option ${t === en.type ? "selected" : ""}>${t}</option>`).join("")}</select><button class="g tgl" type="button" data-a="pin" aria-pressed="${!!en.pin}" title="Send this entry with every request">Always send</button></div>
-    <input class="al" placeholder="Aliases, comma separated (Ruby, Red)" value="${esc(en.aliases)}" aria-label="Aliases" style="margin-top:8px">
+    <input class="al" placeholder="Aliases, comma separated (Ruby, Red)" value="${esc(en.aliases)}" aria-label="Aliases" style="margin-top:8px"><div class="mute alh" style="font-size:13px;margin-top:4px" hidden></div>
     <textarea class="tx" rows="4" style="resize:none;max-height:60vh" placeholder="Looks, abilities, history, anything the AI must remember" aria-label="Entry text">${esc(en.text)}</textarea>
     <details class="more" data-vobox ${en.type === "character" ? "" : "hidden"}><summary>Voice: <span data-vs>${voCount(en)}</span></summary><div data-vo></div></details>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:13px"><input type="checkbox" class="cs" ${en.cs ? "checked" : ""} style="width:auto"><span>Case-sensitive match <span class="mute">(for names like Rose or Will)</span></span></label>
@@ -1535,7 +1538,11 @@ function entEditor(f, en, m) {
   $q(".nm").oninput = e => { en.name = e.target.value; save(); };
   $q(".ty").onchange = e => { en.type = e.target.value; $q("[data-vobox]").hidden = en.type !== "character"; save(); };
   drawVoice(f, en, $q("[data-vo]")); $q("[data-vobox]").ontoggle = () => d.querySelectorAll("[data-vo] textarea").forEach(autoFit);
-  $q(".al").oninput = e => { en.aliases = e.target.value; save(); };
+  const alHint = () => { const h = $q(".alh"); if (!h) return; const rel = en.type === "character" ? String(en.aliases || "").split(",").map(x => x.trim()).filter(x => x && REL.test(x)) : [], one = en.type === "character" && en.name && nameParts(en.name).ws.length === 1 && !(en.aliases || "").trim(), a = en.type === "character" ? sharedNames(f).filter(([, es]) => es.includes(en)).map(([t, es]) => `\u201c${t}\u201d is also ${es.filter(x => x !== en).map(x => x.name).join(" and ")}\u2019s`) : []; h.hidden = !a.length && !one && !rel.length; h.textContent = (rel.length ? (() => { const q = x => "\u201c" + x + "\u201d", own = rel.map(x => { const m = String(en.aliases).split(",").map(y => y.trim()).map(y => y.match(/^(.+?)['’]s\s+(.+)$/)).find(m => m && nkey(m[2]) === relWord(x)); return m && findChar(f, m[1]); }), by = [...new Set(own.filter(Boolean).map(e => e.name))], none = rel.filter((x, i) => !own[i]);
+      const yes = rel.filter((x, i) => own[i]), one = a => a.length === 1, fn = en.name.split(/\s+/)[0];
+      return (yes.length ? `${yes.map(q).join(" and ")} ${one(yes) ? "means" : "mean"} someone else when another character says ${one(yes) ? "it" : "them"}, so ${one(yes) ? "it only counts" : "they only count"} in chapters told from ${by.join(" or ")}\u2019s point of view. ` : "")
+        + (none.length ? `${none.map(q).join(" and ")} ${one(none) ? "means" : "mean"} someone else when another character says ${one(none) ? "it" : "them"}, so ${one(none) ? "it isn\u2019t" : "they aren\u2019t"} used to find ${fn}. Add whose ${one(none) ? "it is" : "they are"}, such as ${q("Ruby\u2019s " + relWord(none[0]))}, and ${one(none) ? "it counts" : "they count"} in that character\u2019s chapters. ` : ""); })() : "") + (a.length ? a.join(". ") + ". When it comes up, every one of them is sent to the AI, and scans never guess which one it means." : one ? `Only \u201c${en.name}\u201d is recognised. Add any other name they\u2019re called, such as a first name or surname, so matching and scans find them.` : ""); };
+  $q(".al").oninput = e => { en.aliases = e.target.value; save(); alHint(); }; alHint();
   $q(".tx").oninput = e => { en.text = e.target.value; save(); };
   $q(".cs").onchange = e => { en.cs = e.target.checked; save(); };
   $q('[data-a="pin"]').onclick = e => { en.pin = !en.pin; e.currentTarget.setAttribute("aria-pressed", String(en.pin)); save(); };
@@ -2308,7 +2315,7 @@ function reviewBible(items, f, c, opt = {}) {
     if (it.out) return out.join("");
     if (it.status) return out.join("") + ST_F.map(([k, l, ph]) => `<label>${l}</label><input data-st-${k}="${i}" value="${esc(it.w[k])}" maxlength="400" autocomplete="off" aria-label="${l}: ${esc(it.name)}" placeholder="Nothing noted">`).join("");
     if (it.clock) return out.join("") + clkHtml(it.clk, ix < 1, `data-ckr="${i}"`);
-    if (it.bond) return out.join("") + BD_F.map(([k, l, ph]) => `<label>${l}</label><textarea data-bd-${k}="${i}" rows="1" style="min-height:44px" maxlength="600" aria-label="${l}: ${esc(it.name)}" placeholder="${ph}">${esc(it.w[k])}</textarea>`).join("") + (it.later ? `<div class="mute" style="margin-top:4px">The later changes you set for this pair still take over in their chapters.</div>` : "");
+    if (it.bond) return out.join("") + (it.ask ? `<label>Save as</label><select data-bmode="${i}" aria-label="Save as: ${esc(it.name)}"><option value="0" ${it.turn ? "" : "selected"}>Refine the current view</option><option value="1" ${it.turn ? "selected" : ""}>New turning point, from \u201c${esc(c.title)}\u201d on</option></select>` : "") + `<label>Short label</label><input data-bl="${i}" maxlength="40" autocomplete="off" aria-label="Short label: ${esc(it.name)}" placeholder="${esc(bdShort(it.w))}" value="${esc(it.w.lab || "")}">` + BD_F.map(([k, l, ph]) => `<label>${l}</label><textarea data-bd-${k}="${i}" rows="1" style="min-height:44px" maxlength="600" aria-label="${l}: ${esc(it.name)}" placeholder="${ph}">${esc(it.w[k])}</textarea>`).join("") + (it.later ? `<div class="mute" style="margin-top:4px">The later changes you set for this pair still take over in their chapters.</div>` : "");
     if (it.secret) {
       if (!(it.sx && it.sx.own)) out.push(`<label>Whose secret it is</label><input data-ow="${i}" value="${esc(it.own || "")}" placeholder="A name, or leave empty" autocomplete="off" aria-label="Whose secret it is">`);
       out.push(`<label>Finds out in this chapter</label><input data-ln="${i}" value="${esc(it.learned.join(", "))}" placeholder="Names, comma separated" autocomplete="off" aria-label="Who finds out in this chapter">`);
@@ -2344,7 +2351,7 @@ function reviewBible(items, f, c, opt = {}) {
           const w = scope ? scope.value : val("when", i), sd = val("send", i);
           if (it.status) return { ...it, w: { ...it.w, ...Object.fromEntries(ST_F.map(([k]) => [k, val("st-" + k, i).trim()])) } };
           if (it.clock) { const k = clkRead(d.querySelector(`[data-ckr="${i}"]`)); return { ...it, clk: k, text: k ? "x" : "" }; }
-          if (it.bond) { const w = Object.fromEntries(BD_F.map(([k]) => [k, val("bd-" + k, i).trim()])); return { ...it, w, text: bdHas(w) ? "x" : "" }; }
+          if (it.bond) { const w = Object.fromEntries(BD_F.map(([k]) => [k, val("bd-" + k, i).trim()])); w.lab = (val("bl", i) || "").trim(); return { ...it, turn: it.ask ? val("bmode", i) === "1" : it.turn, w, text: bdHas(w) ? "x" : "" }; }
           if (it.out) return { ...it, text: it.ox ? it.text : val("t", i).trim() };
           if (it.secret) { const nm = k => val(k, i).split(",").map(x => x.trim()).filter(Boolean); return { ...it, text: val("t", i).trim(), here: val("when", i) === "here", own: (val("ow", i) || "").trim(), learned: nm("ln"), knew: nm("kn"), bel: belParse(val("bs", i), "sus").concat(belParse(val("bw", i), "wrong")), told: d.querySelector(`[data-rt="${i}"]`).checked, clues: val("rc", i).split("\n").map(t => t.trim()).filter(Boolean).map(t => ({ text: t, quote: ((it.clues || []).find(k => k.text === t) || {}).quote || "" })) }; }
           return { ...it, text: it.sendOnly ? "" : val("t", i).trim(), here: w === "here" || w === "only", only: w === "only", pin: sd === null ? it.pin : sd === "always" };
@@ -2661,16 +2668,17 @@ function scanAsk(f, c, opt = {}) {
   const stPrev = opt.stat && !isBack(f, ix) ? [...statusAt(f, part && part.i ? ix : ix - 1, !!(part && part.i)).values()].filter(x => stText(x.w)).map(x => `- ${kName(f, x.w)}: ${stText(x.w)}`).join("\n").slice(0, 5000) : "";
   const stTask = opt.stat ? `\n\nSTATUS ITEMS: in the same array, also return one item for each named character who matters and appears in this chapter, giving their situation at the END of the ${part ? "text below" : "chapter"}. Each has:\n- "action": "status"\n- "name"\n- "where": the place they are in when last seen\n- "condition": lasting physical state: injuries, exhaustion, broken Aura, lost powers; "" if unhurt\n- "has": weapons and important objects they carry, with any damage or loss; "" if the text doesn't say; "none" if it shows they no longer have anything\n- "quote" and "reason" as above\nGive only what a next scene must respect, under 20 words a field. Never invent. Keep an earlier injury or damaged item unless the chapter shows it healed or mended, or enough time clearly passes. At most 8 characters.` : "";
   const vwPrev = opt.view ? (f.bonds || []).map(x => { const n = bondAt(f, x, ix).now; return n ? `- ${bdName(f, x)}: ${bdText(n)}` : ""; }).filter(Boolean).join("\n").slice(0, 8000) : "";
-  const vwTask = opt.view ? `\n\nVIEW ITEMS: in the same array, also return an item when this chapter changes how one named character sees another, or clearly shows it for a pair with no current view. Each direction is its own item: A may trust B while B does not trust A. Describe how things stand at the END of the ${part ? "text below" : "chapter"}. Each has:\n- "action": "view"\n- "from": the character whose view it is\n- "to": the character they are looking at\n- "feels": what they privately feel about, believe about or want from the other\n- "shows": how they act toward them, where that differs or matters\n- "calls": a nickname or form of address they use for them in the text; "" if nothing notable\n- "quote" and "reason" as above\nUnder 25 words a field. Give the full current view, not only what changed. A mood that passes within the chapter is not a change. Views can get worse as well as better. Never make a feeling stronger, or romantic, than the text shows. At most 6.` : "";
+  const vwTask = opt.view ? `\n\nVIEW ITEMS: in the same array, also return an item when this chapter changes how one named character sees another, or clearly shows it for a pair with no current view. Each direction is its own item: A may trust B while B does not trust A. Describe how things stand at the END of the ${part ? "text below" : "chapter"}. Each has:\n- "action": "view"\n- "from": the character whose view it is\n- "to": the character they are looking at\n- "feels": what they privately feel about, believe about or want from the other\n- "shows": how they act toward them, where that differs or matters\n- "calls": a nickname or form of address they use for them in the text; "" if nothing notable\n- "label": the view in 2 to 5 words, such as "Quietly curious" or "Trusts her eye"\n- "turning": true only if this chapter lastingly changes how they see the other, such as a fight, a betrayal, a confession or trust won; false if it only adds a lasting detail to the current view\n- "quote" and "reason" as above\nUnder 25 words a field. Most chapters have no turning point for most pairs. With "turning" false, keep what is still true in the current view and work the detail in, instead of describing the chapter. Give the full current view, not only what changed. A mood that passes within the chapter is not a change, and neither is the current view shown again or in new words: return nothing for those. For a pair with no current view, return one only if later chapters need it, not for a single friendly, polite or teasing moment between side characters. Views can get worse as well as better. Never make a feeling stronger, or romantic, than the text shows. At most 4.` : "";
   const ckNow = clockLines(f, ix), ckTask = opt.clock && !c.clk && !(part && part.i) ? `\n\nTIME ITEM: in the same array, also return one item saying when this chapter happens, if the text shows it:\n- "action": "time"\n${ix ? `- "gap": when it starts compared with the end of the previous chapter: "right_after", "same_day", "next_day", "later", or "flashback" if it happens before the previous chapter; "" if the text doesn't show it\n- "amount" and "unit": for "later" and "flashback", how much time, as a number and "hours", "days", "weeks", "months" or "years"; leave them out if the text doesn't say\n` : ""}- "when": the date or time of day it opens, in a few words; "" if not shown\n${part ? "" : `- "covers_amount" and "covers_unit": how much story time the chapter covers, only if it is more than a few hours\n`}- "quote" and "reason" as above\nNever guess. Leave the item out if the text shows none of this.` : "";
-  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bible || "(empty)"}${ckNow ? "\n\nSTORY CLOCK (chapters so far):\n" + ckNow : ""}${ckTask && ix ? "\n\nEND OF THE PREVIOUS CHAPTER (only for judging how much time passed):\n" + f.chapters[ix - 1].text.trim().slice(-600) : ""}${opt.view ? "\n\nHOW CHARACTERS CURRENTLY SEE EACH OTHER:\n" + (vwPrev || "(not recorded)") : ""}${opt.sec ? "\n\nCURRENT SECRETS:\n" + (secList || "(none)") : ""}${opt.out ? "\n\nCURRENT OUTLINE:\n" + (outList || "(none)") + (outDone ? "\nALREADY FINISHED (do not add again): " + outDone : "") : ""}${opt.stat ? `\n\nSTATUS BEFORE THIS ${part ? "PART" : "CHAPTER"}:\n` + (stPrev || "(not recorded)") : ""}\n\nCHAPTER ${ix + 1} OF ${f.chapters.length}, "${c.title}"${part ? ` (part ${part.i + 1} of ${part.n} of a long chapter${part.i ? ". The notes above already include what the earlier parts showed, so report only what this part adds or changes" : ""})` : ""}:\n${part && part.prev ? "[The part before ended: ..." + part.prev + "]\n\n" : ""}${body}\n\nTASK: Propose bible changes based on this chapter. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated, optional\n- "text": 1 to 3 concrete sentences; for an update, the full replacement text for that entry${extraFields}\n- "quote": 5 to 20 words copied exactly from the chapter that show it\n- "reason": under 12 words\nRules: include only facts established in the chapter text and never invent. Do not repeat facts already in the bible. Prefer a few useful items, at most 8. New named characters, new rules or abilities, changed relationships or status, and new places qualify.${extraRules}${secTask}${outTask}${stTask}${vwTask}${ckTask}${secTask || outTask || stTask || vwTask || ckTask ? "\n\n" : " "}${opt.many ? "You are reading the whole story one chapter at a time, so report only what later chapters need to stay consistent, and update an entry only when something lasting changes. " : ""}If nothing qualifies, return [].${opt.note ? "\n\nTHE AUTHOR ASKS YOU TO LOOK FOR (include it if the chapter supports it): " + opt.note : ""}`;
+  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bible || "(empty)"}${ckNow ? "\n\nSTORY CLOCK (chapters so far):\n" + ckNow : ""}${ckTask && ix ? "\n\nEND OF THE PREVIOUS CHAPTER (only for judging how much time passed):\n" + f.chapters[ix - 1].text.trim().slice(-600) : ""}${opt.view ? "\n\nHOW CHARACTERS CURRENTLY SEE EACH OTHER:\n" + (vwPrev || "(not recorded)") : ""}${opt.sec ? "\n\nCURRENT SECRETS:\n" + (secList || "(none)") : ""}${opt.out ? "\n\nCURRENT OUTLINE:\n" + (outList || "(none)") + (outDone ? "\nALREADY FINISHED (do not add again): " + outDone : "") : ""}${opt.stat ? `\n\nSTATUS BEFORE THIS ${part ? "PART" : "CHAPTER"}:\n` + (stPrev || "(not recorded)") : ""}\n\nCHAPTER ${ix + 1} OF ${f.chapters.length}, "${c.title}"${part ? ` (part ${part.i + 1} of ${part.n} of a long chapter${part.i ? ". The notes above already include what the earlier parts showed, so report only what this part adds or changes" : ""})` : ""}:\n${part && part.prev ? "[The part before ended: ..." + part.prev + "]\n\n" : ""}${body}\n\nTASK: Propose bible changes based on this chapter. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated, optional\n- "text": 1 to 3 concrete sentences; for an update, the full replacement text for that entry${extraFields}\n- "quote": 5 to 20 words copied exactly from the chapter that show it\n- "reason": under 12 words${sharedLine(f)}\nRules: include only facts established in the chapter text and never invent. Do not repeat facts already in the bible. Prefer a few useful items, at most 8. New named characters, new rules or abilities, changed relationships or status, and new places qualify. Leave out unnamed people (\"the man\", \"a guard\") unless the chapter makes clear they will matter again; then name the entry by who they are, such as \"Valek\'s Faunus aide\", and never invent a name. Words like Father, Mom or Sister mean someone different depending on who says them: never use one as a name or alias.${extraRules}${secTask}${outTask}${stTask}${vwTask}${ckTask}${secTask || outTask || stTask || vwTask || ckTask ? "\n\n" : " "}${opt.many ? "You are reading the whole story one chapter at a time, so report only what later chapters need to stay consistent, and update an entry only when something lasting changes. " : ""}If nothing qualifies, return [].${opt.note ? "\n\nTHE AUTHOR ASKS YOU TO LOOK FOR (include it if the chapter supports it): " + opt.note : ""}`;
   return { system, user, time, send, parse(arr) {
+    arr = dropAmb(f, arr);
     const seen = new Map(), quote = x => typeof x.quote === "string" && hasQuote(c.text, x.quote) ? x.quote.trim() : "", items = arr.filter(x => x && x.action !== "secret" && x.action !== "outline" && x.action !== "status" && x.action !== "view" && x.action !== "time" && typeof x.name === "string" && x.name.trim()).map(x => {
       const ex = scanEntry(f, x.name, x.type), old = ex ? entText(f, ex, ix, true) : "", raw = typeof x.text === "string" ? x.text.trim() : "";
       const type = ex ? ex.type : TYPES.includes(x.type) ? x.type : "lore", canSend = type !== "rule", was = !!(ex && ex.pin);
       const pin = send && canSend && (x.send === "always" || x.send === "mentioned") ? x.send === "always" : was, sendChg = !!ex && pin !== was;
       const append = !!ex && (blind.has(ex.id) || x.action === "add"), text = raw === old.trim() || (append && old.includes(raw)) ? "" : raw;
-      return { ex, append, said: nkey(x.name), action: ex ? "update" : "add", type, name: ex ? ex.name : x.name.trim(), aliases: typeof x.aliases === "string" ? x.aliases : "", text, old, reason: typeof x.reason === "string" ? x.reason.slice(0, 120) : "", here: x.when !== "whole_story", quote: quote(x), pin, canSend, sendChg, sendOnly: !text && sendChg };
+      return { ex, append, said: nkey(x.name), action: ex ? "update" : "add", type, name: ex ? ex.name : x.name.trim(), aliases: typeof x.aliases === "string" ? x.aliases.split(",").filter(a => !REL.test(a.trim())).join(",") : "", text, old, reason: typeof x.reason === "string" ? x.reason.slice(0, 120) : "", here: x.when !== "whole_story", quote: quote(x), pin, canSend, sendChg, sendOnly: !text && sendChg };
     }).filter(x => { const k = nkey(x.name); if (!(x.text || x.sendOnly)) return false; const p = seen.get(k); if (p) { if (p.said !== x.said && x.text && !p.text.includes(x.text)) { p.text = p.text ? p.text + "\n" + x.text : x.text; p.sendOnly = false; } return false; } seen.set(k, x); return true; }).slice(0, 10);
     if (opt.sec) items.push(...secretItems(f, c, arr, quote, secs));
     if (opt.clock) items.push(...clockItems(f, c, arr, quote));
@@ -2718,7 +2726,7 @@ function scanMerge(f, draft, items) {
     if (it.out) { out.delete(k); closed.add(k); return; }   // a thread opened and settled in the same chapter
     if (it.clock) return;
     p.quote = it.quote || p.quote; p.reason = it.reason || p.reason;
-    if (it.status || it.bond) { p.w = it.w; return; }
+    if (it.status || it.bond) { p.w = it.w; if (it.bond && it.turn) p.turn = true; return; }
     if (it.secret) {
       p.learned = join(p.learned, it.learned); p.knew = join(p.knew, it.knew).filter(n => !p.learned.some(y => nkey(y) === nkey(n))); p.moved = join(p.moved, it.moved);
       p.bel = p.bel.filter(b => !it.bel.some(y => nkey(y.name) === nkey(b.name))).concat(it.bel); p.clues = join(p.clues, it.clues, y => nkey(y.text));
@@ -2812,7 +2820,7 @@ const histDep = it => it.secret ? "s:" + (it.sx ? it.sx.id : it.nid) : it.out ? 
 const histMakes = it => it.secret ? !it.sx : it.out ? !it.ox : !it.status && !it.bond && !it.clock && it.action === "add";
 function histLine(it) {
   if (it.clock) return ["Story clock", it.name, clkItemTxt(it.clk)];
-  if (it.bond) return ["How they see each other", it.name, bdText(it.w)];
+  if (it.bond) return [it.ask ? (it.turn ? "New turning point" : "Refines the current view") : "How they see each other", it.name, bdText(it.w)];
   if (it.status) return ["Status", it.name, stText(it.w)];
   if (it.out) return [it.ox ? (it.ox.kind === "beat" ? "Beat written" : "Thread resolved") : "New thread", it.text, ""];
   if (it.secret) return [it.sx ? (it.learned.length ? "Secret learned" : "Secret update") : "New secret", it.text, [it.own ? "Whose: " + it.own : "", it.learned.length ? "Finds out here: " + it.learned.join(", ") : "", it.knew.length ? "Already knew: " + it.knew.join(", ") : "", (it.bel || []).map(b => belText(b, b.name).replace(/[.]$/, "")).join(". "), it.told ? "The reader finds out here" : "", it.clues && it.clues.length ? "Clues: " + it.clues.map(k => k.text).join("; ") : ""].filter(Boolean).join(". ")];
@@ -3164,7 +3172,27 @@ function packBatches(chs, maxChars) {
 const nkey = s => String(s || "").trim().toLowerCase();
 function findEntry(list, name) {
   const k = nkey(name); if (!k) return null;
-  return list.find(e => nkey(e.name) === k) || list.find(e => String(e.aliases || "").split(",").some(a => nkey(a) === k)) || null;
+  const ex = list.find(e => nkey(e.name) === k); if (ex) return ex;
+  if (REL.test(k)) return null;
+  const al = list.filter(e => String(e.aliases || "").split(",").some(a => nkey(a) === k)); return al.length === 1 ? al[0] : null;   // a name two entries share, such as a family name, is neither of them
+}
+/* Names that more than one character answers to: an alias two of them share, or a family name. Matching sends every one of them; nothing else takes the name alone as one of them.
+   Returns [[name, [entries]]]. */
+// Other names written in a character's entry: name -> [entries]. One owner means the author said who it is.
+function aliasOwners(f) { const m = new Map(); f.bible.forEach(e => { if (e.type !== "character") return; String(e.aliases || "").split(",").map(nkey).filter(k => k && !REL.test(k)).forEach(k => { const a = m.get(k) || []; if (!a.includes(e)) a.push(e); m.set(k, a); }); }); return m; }
+function sharedNames(f) {
+  const by = new Map(), add = (t, e) => { const k = nkey(t); if (!k || k.length < 2 || STOP.has(k)) return; const y = by.get(k) || { t: t.trim(), es: new Set() }; y.es.add(e); by.set(k, y); };
+  f.bible.filter(e => e.type === "character" && e.name).forEach(e => { String(e.aliases || "").split(",").filter(a => !REL.test(a.trim())).forEach(a => add(a, e)); const { ws } = nameParts(e.name); if (ws.length > 1) add(ws[ws.length - 1], e); });
+  const own = aliasOwners(f);
+  return [...by].filter(([k, y]) => y.es.size > 1 && !f.bible.some(e => nkey(e.name) === k) && !(own.has(k) && own.get(k).length === 1)).map(([, y]) => [y.t, [...y.es]]);
+}
+const sharedLine = f => { const a = sharedNames(f); return a.length ? `\n\nNAMES SHARED BY MORE THAN ONE CHARACTER (a name here on its own does not say which one is meant. Work out who it is from the scene, such as a title, rank, age or who is speaking, and always give the full name. If the text doesn't make it clear, leave that item out): ${a.map(([t, es]) => `${t} (${es.map(e => e.name).join(", ")})`).join("; ")}` : ""; };
+// Would this name, given alone, mean more than one character? Then an AI suggestion that uses it is dropped instead of guessed.
+const REL = /^(?:the |my |your |our |her |his |their )?(?:(?:big|little|older|younger|elder|baby|kid|half|step)[ -]?)?(?:father|mother|dad|daddy|mom|mommy|mum|mummy|papa|mama|pa|ma|sister|brother|sis|bro|uncle|auntie|aunt|grandma|grandpa|grandmother|grandfather|granny|son|daughter|husband|wife|boss|cousin|niece|nephew|parents?|family|twin|stepmom|stepdad)$/i;
+const ambName = (f, n) => { const k = nkey(n); if (REL.test(k) && !f.bible.some(e => nkey(e.name) === k)) return true; if (!k || f.bible.some(e => nkey(e.name) === k)) return false; return sharedNames(f).some(([t]) => nkey(t) === k) || (!findChar(f, n) && (() => { const p = k.split(/[^\p{L}\p{N}'’-]+/u).filter(x => x.length > 1 && !STOP.has(x)); const sh = sharedNames(f).map(([t]) => nkey(t)); return p.some(x => sh.includes(x)); })()); };   // "Specialist Schnee", "the younger Miss Schnee": a title on a shared name is still a guess
+function dropAmb(f, arr) {
+  const bad = n => typeof n === "string" && ambName(f, n), keep = a => Array.isArray(a) ? a.filter(y => !bad(typeof y === "string" ? y : y && y.name)) : typeof a === "string" ? a.split(",").filter(y => !bad(y)).join(",") : a;
+  return (Array.isArray(arr) ? arr : []).filter(x => !(x && (bad(x.name) && (x.type === "character" || x.action === "status" || !x.type)) || bad(x.from) || bad(x.to))).map(x => x && x.action === "secret" ? { ...x, learned: keep(x.learned), knew: keep(x.knew), suspects: keep(x.suspects), wrong: keep(x.wrong), owner: bad(x.owner) ? "" : x.owner } : x);
 }
 
 /* ---------- Import: screens and memory building ---------- */
@@ -3360,7 +3388,7 @@ function applyDraft(draft, items, blind) {
 async function bibleBatch(f, draft, batch, model, key, sig, blind) {
   const system = "You are a careful continuity editor who builds a story bible for a fanfiction from chapters that are already written. You record only facts the text actually establishes.";
   const body = batch.map(c => `### ${c.title}\n${c.text}`).join("\n\n");
-  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bibleForPrompt(draft, blind) || "(empty)"}\n\nCHAPTERS (already written, in order):\n\n${body}\n\nTASK: Propose bible entries based on these chapters. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated nicknames or alternate names, optional\n- "text": 1 to 4 concrete sentences; for an update, the full replacement text for that entry, keeping its existing facts\nRules: include only facts the chapters establish and never invent. Do not repeat facts already in the bible. Cover the important named characters (role, appearance, relationships, current status), key places, established rules or abilities, and the main ongoing plot threads (type plot). Skip trivial one-scene extras. At most 15 items. If nothing qualifies, return [].`;
+  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bibleForPrompt(draft, blind) || "(empty)"}${sharedLine({ bible: draft })}\n\nCHAPTERS (already written, in order):\n\n${body}\n\nTASK: Propose bible entries based on these chapters. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated nicknames or alternate names, optional\n- "text": 1 to 4 concrete sentences; for an update, the full replacement text for that entry, keeping its existing facts\nRules: include only facts the chapters establish and never invent. Do not repeat facts already in the bible. Cover the important named characters (role, appearance, relationships, current status), key places, established rules or abilities, and the main ongoing plot threads (type plot). Skip trivial one-scene extras. At most 15 items. If nothing qualifies, return [].`;
   const txt = await aiText(model, key, system, user, 6000, sig);
   return parseBibleJson(txt).slice(0, 15);
 }
@@ -3586,6 +3614,11 @@ function drawJobBanner(f) {
 const wcLbl = c => chWords(c).toLocaleString() + " words" + (c.goal > 0 ? " / " + c.goal.toLocaleString() : "");
 // Lets a tappable line of text work from the keyboard too.
 function keyTap(el) { el.tabIndex = 0; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } }; }
+// The Context sheet's "Sent" list: entries that came up by name can be left out of this chapter. Rules, always-sent entries and the point-of-view character always go.
+function skipHtml(x) {
+  const box = (e, on) => `<label style="display:flex;gap:10px;align-items:center;min-height:44px;margin:0;color:var(--ink);font-size:14px"><input type="checkbox" data-k="sk:${esc(e.id)}" ${on ? "checked" : ""}><span>${esc(e.name)}</span></label>`;
+  return `<div class="mute" style="margin-top:10px"><b>Sent</b></div>${x.always.length ? `<div style="font-size:14px">Always: ${x.always.map(esc).join(", ")}</div>` : ""}${x.matched.concat(x.left).length ? `<div class="mute" style="font-size:13px;margin:4px 0 0">Untick anyone whose name only came up by accident, such as Winter in \u201cWinter break\u201d. They stay out of this chapter only.</div>` + x.matched.map(e => box(e, true)).join("") + x.left.map(e => box(e, false)).join("") : x.always.length ? "" : `<div style="font-size:14px">none</div>`}`;
+}
 function updCtx() {
   const f = fic(), t = $("txt"), el = $("ctx"); if (!f || !t || !el) return;
   const c = f.chapters.find(x => x.id === t.dataset.c); if (!c) return;
@@ -3618,7 +3651,7 @@ function updCtx() {
   el.style.cursor = "pointer"; el.setAttribute("role", "button"); el.title = "Tap to see what the model gets"; keyTap(el);
   el.onclick = () => {
     const L = (h, a) => `<div class="mute" style="margin-top:10px"><b>${h}</b></div><div style="font-size:14px">${a.length ? a.map(esc).join(", ") : "none"}</div>`;
-    askChoice("Context for this chapter", `Bible: ${x.used.toLocaleString()} of ${x.cap.toLocaleString()} characters used. Matching reads the end of this chapter and the previous one, your instruction, the next idea, goals, and summaries.`, [{ id: "ok", label: "Close", cls: "b" }], (x.unsum ? `<div style="font-size:14px">${x.unsum} earlier chapter${x.unsum === 1 ? " has" : "s have"} no summary, so the model only sees a short ending for ${x.unsum === 1 ? "it" : "each"}. Add summaries in Chapters.</div>` : "") + L("Sent", x.names) + L("Skipped by the size cap", x.droppedNames) + (x.short.length ? L("Shortened to fit", x.short) : "") + L("Not triggered", x.idle) + (x.held.length ? L("Held until a later chapter", x.held) : "") + (x.sec.items.length ? L("Secrets in this scene", x.sec.items) : "") + (x.sec.bare.length ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">The reader finds this out here, but no earlier chapter has a clue: ${x.sec.bare.map(esc).join("; ")}. Add clues in the Bible tab, under Secrets.</div>` : "") + (x.voice.names.length ? L("Voices", x.voice.names) : "") + (x.voice.cut ? `<div class="mute" style="margin-top:6px">${x.voice.cut} voice(s) left out to save space.</div>` : "") + (x.bonds.names.length ? L("How they see each other", x.bonds.names) : "") + (x.bonds.cut ? `<div class="mute" style="margin-top:6px">${x.bonds.cut} view(s) left out to save space.</div>` : "") + (x.pov ? L("Point of view", [x.pov]) : "") + (x.clock ? L("Story clock", [x.clock]) : "") + (x.stat.names.length ? L("Status sent for", x.stat.names) : "") + (x.stat.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.stat.cut} character status${x.stat.cut === 1 ? "" : "es"} didn\u2019t fit. The most recent ones were sent.</div>` : "") + (x.sec.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.sec.cut} secret${x.sec.cut === 1 ? "" : "s"} didn\u2019t fit.</div>` : "") + (x.stat.stale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">Some of that status came from a chapter that has changed since. Update it in the Bible tab, under Status.</div>` : "") + (x.sec.idle.length ? L("Secrets not in this scene", x.sec.idle) : "") + (x.sec.cut ? `<div class="mute" style="margin-top:6px">${x.sec.cut} secret(s) left out to save space.</div>` : "") + (nchk ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${nchk} story note(s) came from chapters you have changed since. Review them at the top of the Bible tab.</div>` : "") + (x.plan.length ? L("Outline", x.plan) : "") + (x.planCut ? `<div class="mute" style="margin-top:6px">${x.planCut} outline item(s) left out to save space.</div>` : "") + (x.nstale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${x.nstale} earlier chapter(s) changed since they were summarized. Update them in Chapters.</div>` : ""));
+    const pick = {}; askChoice("Context for this chapter", `Bible: ${x.used.toLocaleString()} of ${x.cap.toLocaleString()} characters used. Matching reads the end of this chapter and the previous one, your instruction, the next idea, goals, and summaries.`, [{ id: "ok", label: "Close", cls: "b" }], (x.unsum ? `<div style="font-size:14px">${x.unsum} earlier chapter${x.unsum === 1 ? " has" : "s have"} no summary, so the model only sees a short ending for ${x.unsum === 1 ? "it" : "each"}. Add summaries in Chapters.</div>` : "") + skipHtml(x) + L("Skipped by the size cap", x.droppedNames) + (x.short.length ? L("Shortened to fit", x.short) : "") + L("Not triggered", x.idle) + (x.held.length ? L("Held until a later chapter", x.held) : "") + (x.sec.items.length ? L("Secrets in this scene", x.sec.items) : "") + (x.sec.bare.length ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">The reader finds this out here, but no earlier chapter has a clue: ${x.sec.bare.map(esc).join("; ")}. Add clues in the Bible tab, under Secrets.</div>` : "") + (x.voice.names.length ? L("Voices", x.voice.names) : "") + (x.voice.cut ? `<div class="mute" style="margin-top:6px">${x.voice.cut} voice(s) left out to save space.</div>` : "") + (x.bonds.names.length ? L("How they see each other", x.bonds.names) : "") + (x.bonds.cut ? `<div class="mute" style="margin-top:6px">${x.bonds.cut} view(s) left out to save space.</div>` : "") + (x.pov ? L("Point of view", [x.pov]) : "") + (x.clock ? L("Story clock", [x.clock]) : "") + (x.stat.names.length ? L("Status sent for", x.stat.names) : "") + (x.stat.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.stat.cut} character status${x.stat.cut === 1 ? "" : "es"} didn\u2019t fit. The most recent ones were sent.</div>` : "") + (x.sec.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.sec.cut} secret${x.sec.cut === 1 ? "" : "s"} didn\u2019t fit.</div>` : "") + (x.stat.stale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">Some of that status came from a chapter that has changed since. Update it in the Bible tab, under Status.</div>` : "") + (x.sec.idle.length ? L("Secrets not in this scene", x.sec.idle) : "") + (x.sec.cut ? `<div class="mute" style="margin-top:6px">${x.sec.cut} secret(s) left out to save space.</div>` : "") + (nchk ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${nchk} story note(s) came from chapters you have changed since. Review them at the top of the Bible tab.</div>` : "") + (x.plan.length ? L("Outline", x.plan) : "") + (x.planCut ? `<div class="mute" style="margin-top:6px">${x.planCut} outline item(s) left out to save space.</div>` : "") + (x.nstale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${x.nstale} earlier chapter(s) changed since they were summarized. Update them in Chapters.</div>` : ""), pick).then(() => { const was = (c.skip || []).join(), nx = (c.skip || []).filter(id => !(("sk:" + id) in pick)).concat(Object.keys(pick).filter(k => k.startsWith("sk:") && !pick[k]).map(k => k.slice(3))); if (nx.join() !== was) { if (nx.length) c.skip = nx; else delete c.skip; save(); updCtx(); setStatus(nx.length ? "Left out of \u201c" + c.title + "\u201d only." : "Everyone is sent again."); } });
   };
 }
 
@@ -4238,9 +4271,9 @@ function normalize(d) {
         ...(b => b.length ? { bel: b } : {})((Array.isArray(x.bel) ? x.bel : []).filter(w => w && typeof w.name === "string" && w.name).map(w => ({ id: String(w.id || uid()), name: w.name, ch: typeof w.ch === "string" ? w.ch : "", kind: w.kind === "wrong" ? "wrong" : "sus", text: String(w.text || ""), ...(typeof w.e === "string" ? { e: w.e } : {}), ...(w.ch && cleanEv(w.ev) ? { ev: cleanEv(w.ev) } : {}) }))) }));
       if (a.length) f.secrets = a; else delete f.secrets; }
     { const who = w => w && typeof w === "object" && typeof w.name === "string" && w.name ? { name: w.name, ...(typeof w.e === "string" ? { e: w.e } : {}) } : null;
-      const a = (Array.isArray(f.bonds) ? f.bonds : []).filter(x => x && who(x.a) && who(x.b)).map(x => ({ id: String(x.id || uid()), a: who(x.a), b: who(x.b), steps: (Array.isArray(x.steps) ? x.steps : []).filter(s => s && typeof s === "object").map(s => ({ id: String(s.id || uid()), ch: typeof s.ch === "string" ? s.ch : "", feel: String(s.feel || ""), show: String(s.show || ""), call: String(s.call || ""), ...(s.ch && cleanEv(s.ev) ? { ev: cleanEv(s.ev) } : {}) })) }));
+      const a = (Array.isArray(f.bonds) ? f.bonds : []).filter(x => x && who(x.a) && who(x.b)).map(x => ({ id: String(x.id || uid()), a: who(x.a), b: who(x.b), steps: (Array.isArray(x.steps) ? x.steps : []).filter(s => s && typeof s === "object").map(s => ({ id: String(s.id || uid()), ch: typeof s.ch === "string" ? s.ch : "", feel: String(s.feel || ""), show: String(s.show || ""), call: String(s.call || ""), ...(typeof s.lab === "string" && s.lab.trim() ? { lab: s.lab.trim().slice(0, 60) } : {}), ...(s.ch && cleanEv(s.ev) ? { ev: cleanEv(s.ev) } : {}) })) }));
       if (a.length) f.bonds = a; else delete f.bonds;
-      f.chapters.forEach(c => { const p = c && who(c.pov); if (p) c.pov = p; else if (c) delete c.pov; if (c) { if (c.omni && !c.pov) c.omni = true; else delete c.omni;
+      f.chapters.forEach(c => { if (c) { const k = Array.isArray(c.skip) ? c.skip.filter(x => typeof x === "string") : []; if (k.length) c.skip = k; else delete c.skip; } const p = c && who(c.pov); if (p) c.pov = p; else if (c) delete c.pov; if (c) { if (c.omni && !c.pov) c.omni = true; else delete c.omni;
         const ps = (Array.isArray(c.povs) ? c.povs : []).filter(x => x && typeof x.pre === "string" && typeof x.post === "string" && (x.pre || x.post)).map(x => ({ id: String(x.id || uid()), pre: x.pre, post: x.post, ...(who(x.pov) ? { pov: who(x.pov) } : x.omni ? { omni: true } : {}), ...(Array.isArray(x.old) ? { old: x.old.filter(o => o && typeof o.pre === "string" && typeof o.post === "string").slice(0, 4).map(o => ({ pre: o.pre, post: o.post })) } : {}) })); if (ps.length) c.povs = ps; else delete c.povs; } const k = c && clkClean(c.clk); if (k) c.clk = k; else if (c) delete c.clk; const pl = c && plClean(c.plan); if (pl) c.plan = pl; else if (c) delete c.plan; }); }
     if (f.outlineOff) f.outlineOff = true; else delete f.outlineOff;
     f.sources = (Array.isArray(f.sources) ? f.sources : []).filter(x => x && typeof x.text === "string").map(x => ({ id: x.id || uid(), title: String(x.title || "Source"), text: x.text, mode: ["off", "all", "ch"].includes(x.mode) ? x.mode : "off", chs: Array.isArray(x.chs) ? x.chs.map(String) : [], win: !!x.win, pf: Math.max(1, parseInt(x.pf) || 1), pt: Math.max(0, parseInt(x.pt) || 0), sumB: typeof x.sumB === "string" ? x.sumB : "" }));
@@ -4282,23 +4315,49 @@ function plurals(t) {
   if (/ves$/i.test(w)) o.push(w.slice(0, -3) + "f"); if (/ies$/i.test(w) && w.length > 4) o.push(w.slice(0, -3) + "y"); if (/(s|x|z|ch|sh)es$/i.test(w)) o.push(w.slice(0, -2)); if (/[^su]s$/i.test(w) && w.length > 3) o.push(w.slice(0, -1));
   return o.filter(x => x.length > 2).map(x => h + x);
 }
-function nameTerms(e, count) {
-  const cs = !!e.cs, low = [], cap = [], add = t => { t = straight(t).trim(); if (!cs) t = t.toLowerCase(); if (t && !low.includes(t)) low.push(t); }, base = [e.name, ...(e.aliases || "").split(",")].map(t => straight(t).trim()).filter(Boolean);
-  base.forEach(add);
+function nameTerms(e, count, rel) {
+  const cs = !!e.cs, low = [], cap = [], add = t => { t = straight(t).trim(); if (!cs) t = t.toLowerCase(); if (t && !low.includes(t)) low.push(t); }, base = [e.name, ...(e.aliases || "").split(",").filter(a => !REL.test(a.trim()) || (rel && rel.has(nkey(a))))].map(t => straight(t).trim()).filter(Boolean), capOnly = t => e.type === "character" && !cs && t !== e.name && /^\p{Lu}[\p{Ll}'’-]+$/u.test(t);
+  base.forEach(t => { if (capOnly(t)) { [t, t.toUpperCase()].forEach(x => { if (!cap.includes(x)) cap.push(x); }); } else add(t); });
   const part = w => { if (w.length < 2 || STOP.has(w.toLowerCase()) || PART_NO.has(w.toLowerCase()) || low.includes(cs ? w : w.toLowerCase())) return; [w[0].toUpperCase() + w.slice(1), w.toUpperCase()].forEach(x => { if (!cap.includes(x)) cap.push(x); }); };
-  if (e.type === "character") { const { ws, titled } = nameParts(e.name); if (ws.length) { part(ws[0]); const l = ws[ws.length - 1]; if (ws.length > 1 && (titled || !count || (count.get(l.toLowerCase()) || 0) < 2)) part(l); } }
+  if (e.type === "character") { const { ws, titled } = nameParts(e.name); if (ws.length) { part(ws[0]); const l = ws[ws.length - 1]; if (ws.length > 1 && !(count && count.own && count.own.has(l.toLowerCase()) && !count.own.get(l.toLowerCase()).includes(e))) part(l);   /* a family name two characters share sends both: one too many is safer than missing the one in the scene */ } }
   else base.forEach(t => { const m = t.match(/^(?:the|an?)\s+(.+)$/i), u = m ? m[1] : t; if (m) { if (/\s/.test(u)) add(u); else part(u); } plurals(u).forEach(x => m && !/\s/.test(u) ? part(x) : add(x)); });
-  return { low, cap };
+  if (e.type === "character" && !cs) { const { ws } = nameParts(e.name), l = ws.length > 1 ? ws[ws.length - 1] : ""; if (l && cap.includes(l[0].toUpperCase() + l.slice(1)) && !/s$/i.test(l)) { const pl = l[0].toUpperCase() + l.slice(1) + (/(sh|ch|x|z)$/i.test(l) ? "es" : "s"); ["the " + pl, "The " + pl].forEach(x => cap.push(x)); } }   // the family: "the Todorokis", "the Schnees"
+  // Spellings of the same name: "Bakugou" for Bakugo, "Shouto" for Shoto, "Jirō" for Jirou, "Ochako" for Ochaco. Only for characters, and only written with a capital.
+  const rk = e.type === "character" && !cs ? [...new Set(cap.filter(x => !/\s/.test(x) && x[0] === x[0].toUpperCase() && x !== x.toUpperCase()).map(romaKey).filter(x => x.length > 2))] : [];
+  return { low, cap, rk };
 }
+const romaKey = w => String(w).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/g, "").replace(/ou|oo/g, "o").replace(/uu/g, "u").replace(/c(?!h)/g, "k");
 const mkHay = (raw, notes = "") => { raw = straight(raw); return { raw, low: raw.toLowerCase(), notes: straight(notes).toLowerCase() }; };
 // Returns (entry, hay) => is it in there. The name counts are taken once, so make one per job.
-function entMatcher(f) {
+/* "my sister", "her dad": these count only in chapters told by whoever they belong to, which another of the entry's names says: "Ruby's sister" lets "my sister"
+   and "her sister" find Yang in Ruby's chapters. pov = the point-of-view entries. Returns the set of family names that count. */
+const relWord = a => nkey(a).replace(/^(?:the|my|your|our|her|his|their)\s+/, "");
+function relOk(f, e, pov) {
+  const ok = new Set(), al = String(e.aliases || "").split(",").map(x => x.trim()).filter(Boolean);
+  if (!pov || !pov.length) return ok;
+  al.forEach(a => { const m = a.match(/^(.+?)['’]s\s+(.+)$/); if (!m || !REL.test(m[2])) return; const who = findChar(f, m[1]); if (who && pov.includes(who)) al.filter(x => REL.test(x) && relWord(x) === nkey(m[2])).forEach(x => ok.add(nkey(x))); });
+  return ok;
+}
+function entMatcher(f, pov) {
   const count = new Map(), memo = new Map(); f.bible.forEach(e => { if (e.type === "character") new Set(nameParts(e.name).ws.map(w => w.toLowerCase())).forEach(w => count.set(w, (count.get(w) || 0) + 1)); });
-  const of = e => { const k = e.type + "|" + !!e.cs + "|" + e.name + "|" + (e.aliases || ""); let t = memo.get(k); if (!t) memo.set(k, t = nameTerms(e, count)); return t; };
-  const m = (e, h) => { const t = of(e), cs = !!e.cs; return t.low.some(x => has(cs ? h.raw : h.low, x, cs)) || t.cap.some(x => has(h.raw, x, true)) || (!cs && !!h.notes && t.cap.some(x => has(h.notes, x.toLowerCase()))); };
+  count.own = aliasOwners(f);
+  const of = e => { const k = e.type + "|" + !!e.cs + "|" + e.name + "|" + (e.aliases || ""); let t = memo.get(k); if (!t) memo.set(k, t = nameTerms(e, count, relOk(f, e, pov))); return t; };
+  const rks = h => h.rk || (h.rk = new Set((h.raw.match(/\p{Lu}[\p{L}\p{M}]+/gu) || []).filter(w => w !== w.toUpperCase()).map(romaKey)));
+  const m = (e, h) => { const t = of(e), cs = !!e.cs; return t.low.some(x => has(cs ? h.raw : h.low, x, cs)) || t.cap.some(x => isShout(x) ? shout(h.raw, x) : has(h.raw, x, true)) || (t.rk.length > 0 && t.rk.some(x => rks(h).has(x))) || (!cs && !!h.notes && t.cap.some(x => has(h.notes, x.toLowerCase()))); };
   // How often, for choosing what to send when not everything fits.
   m.count = (e, h) => { const t = of(e), cs = !!e.cs, n = (hay, x) => hay.split(x).length - 1; return Math.max(0, ...t.low.map(x => n(cs ? h.raw : h.low, x)), ...t.cap.map(x => n(h.raw, x))); };
   return m;
+}
+/* A name in capitals counts when it is shouted ("RUBY!", "Get down, RUBY"), not when the words around it are capitals too, as on a sign ("WINTER IS COMING"). */
+const isShout = x => x.length > 1 && x === x.toUpperCase() && x !== x.toLowerCase() && !/\s/.test(x);
+function shout(raw, x) {
+  if (!raw.includes(x)) return false;
+  const caps = w => !!w && w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase(), re = new RegExp("(^|[^\\p{L}\\p{N}])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "gu"); let m;
+  while ((m = re.exec(raw))) {
+    const a = m.index + m[1].length, b = a + x.length, pre = raw.slice(Math.max(0, a - 40), a).split("\n").pop(), post = raw.slice(b, b + 40).split("\n")[0];
+    if (!caps((pre.match(/(\p{L}+)[^\p{L}]*$/u) || [])[1]) && !caps((post.match(/^[^\p{L}]*(\p{L}+)/u) || [])[1])) return true;
+  }
+  return false;
 }
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/, _re = new Map();
 function has(hay, t, cs = false) {
@@ -4315,6 +4374,12 @@ function has(hay, t, cs = false) {
   }
   return re ? re.test(hay) : hay.includes(t);
 }
+// The scene so far: back to the last scene break (a line of ***, ---, ~~~ or ###) before position at, at most 40,000 characters. Anyone named in it may still be there as "she" or "I".
+function sceneBack(t, at) {
+  const a = String(t || "").slice(0, at), re = /\n[ \t]*(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:~[ \t]*){3,}|#{1,3}[ \t]*|(?:_[ \t]*){3,})[ \t]*\n/g; let k = 0, m;
+  while ((m = re.exec(a))) k = m.index + m[0].length;
+  return a.slice(Math.max(k, a.length - 40000));
+}
 // span = [start, end] of the text being worked on. Left out, it is the end of the chapter, or the whole chapter for chat.
 function buildContext(f, c, extra, chat, all, span) {
   applyCaps();
@@ -4325,14 +4390,15 @@ function buildContext(f, c, extra, chat, all, span) {
      extra is the author's instruction, except in an edit, where it is mostly the passage itself. */
   const edit = !!span && span[0] !== span[1], body = !span ? c.text.slice(-6000) : c.text.slice(Math.max(0, span[0] - (edit ? 3000 : 6000)), span[1] + 1500);
   const prevEnd = idx > 0 && (!edit || span[0] < 2500) ? f.chapters[idx - 1].text.slice(-2500) : "", notes = [c.must || "", edit ? "" : c.next, edit ? "" : plHay(c)].join(" ");
-  const isIn = entMatcher(f), hay = mkHay([body, prevEnd, extra, notes, edit ? "" : c.summary + " " + lastSum].join(" "), (edit ? "" : extra + " ") + notes);
+  const scene = sceneBack(c.text, span ? span[0] : c.text.length), isIn = entMatcher(f, segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov)).filter(Boolean)), hay = mkHay([body, scene, prevEnd, extra, notes, edit ? "" : c.summary + " " + lastSum].join("\n"), (edit ? "" : extra + " ") + notes);
   const povs = segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov) || { name: x.v.pov.name }), isPov = e => povs.some(pov => e.id ? e.id === pov.id : nkey(e.name) === nkey(pov.name));   // the point-of-view character is always in the scene, even when the text only says "I"
   const need = [], hit = [], held = [], at = idx < 0 || all ? 1e9 : idx;
   const bib = f.bible.filter(e => { if (!entHeld(f, e, at)) return true; held.push(e.name || "(unnamed)"); return false; }).map(e => e.vers && e.vers.length ? { ...e, text: entText(f, e, at) } : e);
+  const skip = new Set(c.skip || []), left = [];   // c.skip = entries the author left out of this chapter, because their name came up by accident
   bib.forEach(e => {
     if (!e.name && !e.text) return;
     if (e.type === "rule" || e.pin || isPov(e)) need.push(e);
-    else if (isIn(e, hay)) hit.push(e);
+    else if (isIn(e, hay)) (skip.has(e.id) ? left : hit).push(e);
   });
   // When they don't all fit, the ones that matter most go first: named in the instruction or passage, then in the notes or the latest text, then by how often they come up.
   const size = e => (e.name || "").length + (e.text || "").length + 12, order = new Map(bib.map((e, i) => [e, i])); let ranked = hit;
@@ -4359,9 +4425,9 @@ function buildContext(f, c, extra, chat, all, span) {
     prev ? `PREVIOUS CHAPTERS:\n${prev}` : "",
     chat ? "THE AUTHOR'S BIBLE TABS: the notes below come from the author's app, so you can read them. The author may call them by their tab names: Entries = STORY BIBLE, Secrets = SECRETS, Bonds = HOW THEY SEE EACH OTHER, Status = WHERE EVERYONE IS, Story = STORY CLOCK and STORY OUTLINE or OPEN PLOT THREADS. Naming Secrets, Bonds, Status, or the outline or story clock in a message sends that tab in full; otherwise only what fits this chapter and the message is included. So if something is missing, say it wasn't sent with this message, not that it doesn't exist or that you can't read the tab. You can't change the tabs yourself." : "Output only story text unless asked otherwise."
   ].filter(Boolean).join("\n\n");
-  const askStory = chat && asksTab(extra, STORY_ASK), plan = askStory ? outlineAll(f) : outlineBlock(f, at), inText = e => isPov(e) || isIn(e, hay), sec = chat && asksTab(extra, SEC_ASK) ? secretsAll(f) : secretsBlock(f, at, inText, segs.length > 1 ? segs.some(x => x.v.omni) && "mix" : segs[0].v.omni), stat = chat && asksTab(extra, ST_ASK) ? statusAll(f) : statusBlock(f, at, inText), bonds = chat && asksTab(extra, BD_ASK) ? bondsAll(f) : bondsBlock(f, at, inText, segs.length === 1 && segs[0].v.pov, segs.length > 1 ? "mix" : segs[0].v.omni), clock = askStory ? clockAll(f) : clockBlock(f, at), voice = voiceBlock(bib, inText);
-  const sysB = [povBlock(f, c, segs), clock, plan.text, sec.text, bonds.text, voice.text, stat.text, picked.length ? `STORY BIBLE:\n${picked.map(e => `[${e.type}] ${e.name}: ${trimmed.get(e) || e.text}`).join("\n")}` : ""].filter(Boolean).join("\n\n"), system = sysB ? sysA + "\n\n" + sysB : sysA;
-  return { held, short: [...trimmed.keys()].map(e => e.name || "(unnamed)"), sec, stat, bonds, voice, clock: idx < 0 ? "" : clkShort(f, idx), pov: povName(f, segs[segs.length - 1].v), povHere: !!(c.povs && c.povs.length), povLost: povLost(c), plan: plan.items, planCut: plan.cut, nstale: before.filter(sumStale).length, system, sysA, sysB, dropped, droppedNames, used, cap: BIBLE_CAP, idle: bib.filter(e => (e.name || e.text) && !need.includes(e) && !hit.includes(e)).map(e => e.name || "(unnamed)"), unsum, names: picked.map(e => e.name || "(unnamed)"), nsum: before.filter(x => x.summary.trim()).length, nsrc: useSrc ? srcOn.length : 0, srcTok: estTok(srcBlock) };
+  const askStory = chat && asksTab(extra, STORY_ASK), plan = askStory ? outlineAll(f) : outlineBlock(f, at), inText = e => isPov(e) || (!skip.has(e.id) && isIn(e, hay)), sec = chat && asksTab(extra, SEC_ASK) ? secretsAll(f) : secretsBlock(f, at, inText, segs.length > 1 ? segs.some(x => x.v.omni) && "mix" : segs[0].v.omni), stat = chat && asksTab(extra, ST_ASK) ? statusAll(f) : statusBlock(f, at, inText), bonds = chat && asksTab(extra, BD_ASK) ? bondsAll(f) : bondsBlock(f, at, inText, segs.length === 1 && segs[0].v.pov, segs.length > 1 ? "mix" : segs[0].v.omni), clock = askStory ? clockAll(f) : clockBlock(f, at), voice = voiceBlock(bib, inText);
+  const sysB = [povBlock(f, c, segs), clock, plan.text, sec.text, bonds.text, voice.text, stat.text, picked.length ? `STORY BIBLE (sent for anyone named nearby, including people who are only talked about, remembered or written to. Being listed does not put them in the scene: the text decides who is there.)\n${picked.map(e => `[${e.type}] ${e.name}${e.type === "character" && (e.aliases || "").trim() ? ` (also called: ${e.aliases.trim()})` : ""}: ${trimmed.get(e) || e.text}`).join("\n")}` : ""].filter(Boolean).join("\n\n"), system = sysB ? sysA + "\n\n" + sysB : sysA;
+  return { left: left.map(e => ({ id: e.id, name: e.name || "(unnamed)" })), matched: picked.filter(e => !need.includes(e)).map(e => ({ id: e.id, name: e.name || "(unnamed)" })), always: need.map(e => e.name || "(unnamed)"), held, short: [...trimmed.keys()].map(e => e.name || "(unnamed)"), sec, stat, bonds, voice, clock: idx < 0 ? "" : clkShort(f, idx), pov: povName(f, segs[segs.length - 1].v), povHere: !!(c.povs && c.povs.length), povLost: povLost(c), plan: plan.items, planCut: plan.cut, nstale: before.filter(sumStale).length, system, sysA, sysB, dropped, droppedNames, used, cap: BIBLE_CAP, idle: bib.filter(e => (e.name || e.text) && !need.includes(e) && !hit.includes(e)).map(e => e.name || "(unnamed)"), unsum, names: picked.map(e => e.name || "(unnamed)"), nsum: before.filter(x => x.summary.trim()).length, nsrc: useSrc ? srcOn.length : 0, srcTok: estTok(srcBlock) };
 }
 
 // NanoGPT caches Claude through inline cache_control markers (5 minute default) and caches Gemini, OpenAI and most open models implicitly, so markers only go on Claude there.
@@ -5688,7 +5754,7 @@ function checkLinks(f) {
       const on = (a, fn) => { const b = el.querySelector(`[data-a="${a}"]`); if (b) b.onclick = fn; };
       on("ok", () => { l.o[l.k] = evFor(f, l.ch); save(); draw(); });
       on("ch", () => { d.close(); f.ch = l.ch; tab = "write"; save(); render(); });
-      on("ed", () => { d.close(); bibleQ = ""; bibleT = ""; if (l.en) bibleOpen = l.en.id; else if (l.sec) secOpenId = l.sec.id; else if (l.bond) { bondOpen = bdPair(f, l.bond.a, l.bond.b); bondStep = l.o.id; } else secState.add("outline"); tab = l.ol ? "chapters" : "bible"; bibTab = l.en ? "entries" : l.sec ? "secrets" : l.bond ? "bonds" : bibTab; render(); const e = document.querySelector(l.en ? "#ents .item" : l.sec ? "#secs .item" : l.bond ? "#bonds .item" : "#olBox"); if (e) e.scrollIntoView({ block: "start" }); });
+      on("ed", () => { d.close(); bibleQ = ""; bibleT = ""; if (l.en) bibleOpen = l.en.id; else if (l.sec) secOpenId = l.sec.id; else if (l.bond) { bondWho = ""; bondOpen = bdPair(f, l.bond.a, l.bond.b); bondStep = l.o.id; } else secState.add("outline"); tab = l.ol ? "chapters" : "bible"; bibTab = l.en ? "entries" : l.sec ? "secrets" : l.bond ? "bonds" : bibTab; render(); const e = document.querySelector(l.en ? "#ents .item" : l.sec ? "#secs .item" : l.bond ? "#bonds .item" : "#olBox"); if (e) e.scrollIntoView({ block: "start" }); });
       on("un", () => {
         const o = l.o, was = [o.dch, o.ev]; o.done = false; delete o.dch; delete o.ev; save();
         el.innerHTML = `<div class="row" style="margin:0"><span class="mute grow">Back in the open list.</span><button class="g" type="button">Undo</button></div>`;
@@ -5999,7 +6065,7 @@ let secOpenId = null;
 // "Blake" is Blake Belladonna and "Ms. Belladonna" too, as long as only one character fits.
 function findChar(f, name) {
   const cs = f.bible.filter(x => x.type === "character" && x.name), ex = findEntry(cs, name); if (ex) return ex;
-  const parts = t => nkey(t).split(/[^\p{L}\p{N}'’-]+/u).filter(x => x.length > 1 && !STOP.has(x) && !["mr", "ms", "dr", "prof"].includes(x));
+  const parts = t => nkey(t).split(/[^\p{L}\p{N}'’]+/u).filter(x => x.length > 1 && !STOP.has(x) && !["mr", "ms", "dr", "prof", "kun", "san", "chan", "sama", "senpai", "sensei", "dono", "tan", "chin"].includes(x)).map(romaKey);
   const a = parts(name); if (!a.length) return null;
   const hit = cs.filter(e => { const b = parts(e.name); return b.length && (a.every(x => b.includes(x)) || (b.length < a.length && b.every(x => a.includes(x)))); });
   return hit.length === 1 ? hit[0] : null;
@@ -6125,7 +6191,7 @@ function drawReader(f, x, box, redo) {
   };
 }
 function secretsBlock(f, idx, inText, omni) {
-  const items = [], idle = [], lines = [], bare = []; let used = 0, cut = 0, anyRd = false;
+  const items = [], idle = [], lines = [], bare = []; let used = 0, cut = 0, anyRd = false, anySus = false;
   const isIn = entMatcher(f), chars = f.bible.filter(e => e.type === "character" && e.name && !entHeld(f, e, idx) && inText(e));
   (f.secrets || []).forEach(x => {
     const t = x.text.trim().replace(/\s*\n\s*/g, " "); if (!t) return;
@@ -6139,10 +6205,10 @@ function secretsBlock(f, idx, inText, omni) {
       + (by.learns.length ? ` Finds out during this chapter: ${by.learns.join(", ")} (they do not know until the moment it happens in the text).` : "")
       + (by.knows.length || by.learns.length ? " No one else knows" + (not.length ? ", including " + not.join(", ") : "") + "." : "") + bel.map(r => " " + belLine(r)).join("") + readerLine(rd);
     if (used + line.length > SEC_CAP) { cut++; return; }
-    if (rd) anyRd = true; if (rd && rd.st === "learns" && noSetup(f, x)) bare.push(t);
+    if (rd) anyRd = true; if (bel.some(r => r.now && r.now.kind === "sus")) anySus = true; if (rd && rd.st === "learns" && noSetup(f, x)) bare.push(t);
     used += line.length; lines.push(line); items.push(t);
   });
-  return { items, idle, cut, bare, text: lines.length ? "SECRETS (who knows what at this point in the story. A character who does not know must not mention it, act on it, or guess it, with two exceptions. Someone who suspects it may wonder, watch, test or hint, but is never certain. Someone who has it wrong takes the false belief for the truth: they act on it, say it and build on it, and " + (omni ? (omni === "mix" ? "the text does not correct them, except in an omniscient part: there " : "no other character corrects them, but ") + "the narrator may let the reader see that they are wrong, unless the secret is marked as not known to the reader yet" : "the text does not correct them") + ". Neither changes until the moment it happens in the text. Do not reveal a secret to anyone unless the TASK, the chapter goals or the outline call for it. " + (anyRd ? RD_HEAD : "") + "This limits the characters, not your discussion with the author.)\n" + (isBack(f, idx) ? "(This chapter is a flashback. Only what was known by then is listed. Someone listed as knowing from the start may still be too young or not have met them yet: go by the chapter.)\n" : "") + lines.join("\n") : "" };
+  return { items, idle, cut, bare, text: lines.length ? "SECRETS (who knows what at this point in the story. A character who does not know must not mention it, act on it, or guess it, with two exceptions. Someone who suspects it may wonder, watch, test or hint, but is never certain. Someone who has it wrong takes the false belief for the truth: they act on it, say it and build on it, and " + (omni ? (omni === "mix" ? "the text does not correct them, except in an omniscient part: there " : "no other character corrects them, but ") + "the narrator may let the reader see that they are wrong, unless the secret is marked as not known to the reader yet" : "the text does not correct them") + ". Neither changes until the moment it happens in the text. " + (anySus ? "No one else is aware that someone suspects, least of all whoever the secret belongs to, unless a note here or the text so far shows that they noticed: they take any watching or questions for something ordinary. " : "") + "Do not reveal a secret to anyone unless the TASK, the chapter goals or the outline call for it. " + (anyRd ? RD_HEAD : "") + "This limits the characters, not your discussion with the author.)\n" + (isBack(f, idx) ? "(This chapter is a flashback. Only what was known by then is listed. Someone listed as knowing from the start may still be too young or not have met them yet: go by the chapter.)\n" : "") + lines.join("\n") : "" };
 }
 function drawSecrets(f) { return oneDraw(() => drawSecretsNow(f)); }
 function drawSecretsNow(f) {
@@ -6200,11 +6266,15 @@ function drawSecretsNow(f) {
 }
 
 /* ---------- How they see each other ----------
-   f.bonds = [{id, a: {e, name}, b: {e, name}, steps: [{id, ch, feel, show, call, ev}]}]: how a sees b. The other direction is its own record.
+   f.bonds = [{id, a: {e, name}, b: {e, name}, steps: [{id, ch, lab, feel, show, call, ev}]}]: how a sees b. lab = a few words for the list; the AI never gets it. The other direction is its own record.
    A step takes over during chapter ch and holds until the next one; ch "" = from the start. Blank steps and steps in deleted chapters are skipped.
    c.pov = {e, name}: whose point of view chapter c is told from. c.omni = true: an omniscient narrator instead. Never both; neither = not set. Changes partway through are in c.povs. */
 const BD_F = [["feel", "Feels (private)", "e.g. thinks she\u2019s immature, but is a little impressed"], ["show", "Shows", "e.g. lectures her, corrects her form"], ["call", "Calls them", "e.g. \u201cyou dolt\u201d, never by first name"]], BD_CAP = 4000;
-let bondOpen = null, bondStep = null;
+let bondOpen = null, bondStep = null, bondWho = "";   // bondWho = whose bonds are listed; "" = whoever has the most
+const BD_LAB = 40, bdClip = (t, n = BD_LAB) => { t = String(t || "").replace(/\s+/g, " ").trim().replace(/[.,;:]+$/, ""); return t.length <= n ? t : t.slice(0, n + 1).replace(/\s+\S*$/, "").replace(/[.,;:]+$/, "") + "\u2026"; };
+// The short label of a view. Without one, the first clause of what they feel stands in.
+const bdShort = s => (s.lab || "").trim() || bdClip((s.feel || s.show || s.call || "").trim().split(/[.;:](?:\s|$)|,\s+(?=(?:and|but|though|although|because|without|which|who)\b)/)[0], 46);
+const bdSetLab = (s, t) => { t = bdClip(typeof t === "string" ? t : ""); if (t) s.lab = t; else delete s.lab; };
 const bdHas = s => BD_F.some(([k]) => (s[k] || "").trim());
 const bdText = (s, lab) => BD_F.map(([k, l]) => (s[k] || "").trim() ? (k === "feel" && lab ? lab : l) + ": " + s[k].trim().replace(/\s*\n\s*/g, " ").replace(/[.]+$/, "") + "." : "").filter(Boolean).join(" ");
 const bdName = (f, x) => kName(f, x.a) + " \u2192 " + kName(f, x.b);
@@ -6223,7 +6293,7 @@ function bondAt(f, x, idx) {
 function putView(f, a, b, ch, v, q) {
   let x = bondFind(f, a, b); if (!x) { x = { id: uid(), a, b, steps: [] }; f.bonds = (f.bonds || []).concat([x]); }
   let s = x.steps.find(y => y.ch === ch); if (!s) { s = { id: uid(), ch }; x.steps.push(s); }
-  BD_F.forEach(([k]) => { s[k] = v[k] || ""; }); if (ch) s.ev = evFor(f, ch, q); else delete s.ev;
+  BD_F.forEach(([k]) => { s[k] = v[k] || ""; }); bdSetLab(s, v.lab); if (ch) s.ev = evFor(f, ch, q); else delete s.ev;
   return x;
 }
 /* Chat only: when the author's message names a tab, all of it is sent, with chapters, instead of only what fits the chapter. These are for discussing the notes, never for writing story text. */
@@ -6358,12 +6428,17 @@ function bondItems(f, c, arr, quote) {
   return arr.filter(x => x && x.action === "view" && typeof x.from === "string" && x.from.trim() && typeof x.to === "string" && x.to.trim()).map(x => {
     const a = mkWho(f, x.from), b = mkWho(f, x.to), k = stKey(f, a) + ">" + stKey(f, b); if (stKey(f, a) === stKey(f, b) || used.has(k)) return null;
     const bd = bondFind(f, a, b), at = bd ? bondAt(f, bd, ix) : {}, cur = at.now, w = { feel: v(x.feels), show: v(x.shows), call: v(x.calls, 200) || (cur && cur.call) || "" };
-    if (!(w.feel || w.show) || (cur && nkey(bdText(cur)) === nkey(bdText(w)))) return null; used.add(k);
-    return { bond: true, action: "update", type: "how they see each other", name: a.name + " \u2192 " + b.name, a, b, w, text: "x", old: cur ? bdText(cur) : "", later: !!at.later, pin: false, quote: quote(x), reason: typeof x.reason === "string" ? x.reason.slice(0, 120) : "" };
+    if (!(w.feel || w.show) || (cur && nkey(bdText(cur)) === nkey(bdText(w)))) return null; used.add(k); w.lab = bdClip(v(x.label, 80));
+    const ask = !!cur && !at.here && !isBack(f, ix);   // the current view comes from an earlier chapter: refine it, or start a new one here? If the model didn't say, nothing is overwritten
+    return { bond: true, ask, turn: !ask || !(x.turning === false || /^(false|no)$/i.test(String(x.turning))), action: "update", type: "how they see each other", name: a.name + " \u2192 " + b.name, a, b, w, text: "x", old: cur ? bdText(cur) : "", later: !!at.later, pin: false, quote: quote(x), reason: typeof x.reason === "string" ? x.reason.slice(0, 120) : "" };
   }).filter(Boolean).slice(0, 8);
 }
 // A pair first seen in chapter 1 counts from the start of the story. Names are looked up again, since the scan may just have added the characters.
-function applyBond(f, c, it) { const a = mkWho(f, it.a.name), b = mkWho(f, it.b.name), x = bondFind(f, a, b); putView(f, a, b, !f.chapters.indexOf(c) && !(x && x.steps.some(bdHas)) ? "" : c.id, it.w, it.quote); }
+function applyBond(f, c, it) {
+  const a = mkWho(f, it.a.name), b = mkWho(f, it.b.name), x = bondFind(f, a, b), ix = f.chapters.indexOf(c), at = x ? bondAt(f, x, ix) : {};
+  if (it.ask && !it.turn && at.was && !at.here) { const s = at.was; BD_F.forEach(([k]) => { s[k] = it.w[k] || ""; }); bdSetLab(s, it.w.lab); return; }   // refined in place: it keeps its chapter
+  putView(f, a, b, !ix && !(x && x.steps.some(bdHas)) ? "" : c.id, it.w, it.quote);
+}
 async function askWho(f, v, title) {
   if (v !== "__other__") { const e = f.bible.find(x => x.id === v); return e ? { name: e.name, e: e.id } : null; }
   const n = (await askText(title, "e.g. Professor Ozpin", "OK") || "").trim(); return n ? mkWho(f, n) : null;
@@ -6418,7 +6493,7 @@ async function setPov(f, c, sel) {
 }
 // One side of a pair for the list: the view that holds in chapter idx, or the first one after it, always with a note of what comes later.
 function bdPreview(f, x, idx) {
-  const one = s => (s.feel || s.show || s.call).replace(/\s+/g, " ").trim(), ss = x ? x.steps.filter(bdHas) : [];
+  const one = bdShort, ss = x ? x.steps.filter(bdHas) : [];
   const later = ss.filter(s => s.ch && chIdx(f, s.ch) > idx && !isBack(f, chIdx(f, s.ch))).sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch)), now = x && bondAt(f, x, idx).now, chs = a => "ch. " + a.map(s => chIdx(f, s.ch) + 1).join(", ");
   if (now) return { text: one(now), more: later.length ? "changes in " + chs(later) : "" };
   if (later.length) return { when: "from " + chs(later.slice(0, 1)), text: one(later[0]), more: later.length > 1 ? "changes in " + chs(later.slice(1)) : "" };
@@ -6438,43 +6513,58 @@ function drawBondsNow(f) {
     const a = o.a && await askWho(f, o.a, "First character"), b = a && o.b && await askWho(f, o.b, "Second character");
     if (!a || !b) return setStatus("Choose two characters.", "info"); if (stKey(f, a) === stKey(f, b)) return setStatus("Choose two different characters.", "info");
     [[a, b], [b, a]].forEach(([p, q]) => { if (!bondFind(f, p, q)) f.bonds = (f.bonds || []).concat([{ id: uid(), a: { ...p }, b: { ...q }, steps: [{ id: uid(), ch: "", feel: "", show: "", call: "" }] }]); });
-    bondOpen = bdPair(f, a, b); bondStep = bondFind(f, a, b).steps[0] ? bondFind(f, a, b).steps[0].id : null; redo();
+    bondWho = ""; bondOpen = bdPair(f, a, b); bondStep = bondFind(f, a, b).steps[0] ? bondFind(f, a, b).steps[0].id : null; redo();
     const ed = box.querySelector(".item"); if (ed) ed.scrollIntoView({ block: "start" });
   };
-  box.innerHTML = pairs.size ? "" : `<div class="empty">No pairs yet. Add one, such as Weiss and Ruby, then say how each sees the other and when it changes. Or tap Suggest.</div>`;
-  pairs.forEach((bs, key) => {
+  const cnt = new Map(); pairs.forEach(bs => [bs[0].a, bs[0].b].forEach(w => { const k = stKey(f, w); cnt.set(k, { n: kName(f, w), c: cnt.has(k) ? cnt.get(k).c + 1 : 1 }); }));
+  // One character at a time: whoever was picked, or whoever has the most bonds. An open pair always shows, whichever way it was opened.
+  const has = k => pairs.get(bondOpen).some(x => stKey(f, x.a) === k || stKey(f, x.b) === k), order = [...cnt].sort((a, b) => b[1].c - a[1].c);
+  if (!cnt.has(bondWho)) bondWho = order.length ? order[0][0] : ""; if (pairs.has(bondOpen) && !has(bondWho)) bondWho = order.find(([k]) => has(k))[0];
+  box.innerHTML = pairs.size ? `<div class="chips" id="bondWho" role="group" aria-label="Whose bonds to show">${order.map(([k, y]) => `<button class="g" type="button" data-w="${esc(k)}" aria-pressed="${k === bondWho}">${esc(shortBy(y.n, order))} ${y.c}</button>`).join("")}</div>` : `<div class="empty">No pairs yet. Add one, such as Weiss and Ruby, then say how each sees the other and when it changes. Or tap Suggest.</div>`;
+  box.querySelectorAll("[data-w]").forEach(b => { b.onclick = () => { const x = $("bondWho").scrollLeft; bondWho = b.dataset.w; bondOpen = bondStep = null; drawBonds(f); $("bondWho").scrollLeft = x; const n = [...box.querySelectorAll("[data-w]")].find(y => y.dataset.w === bondWho); if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: "nearest", inline: "nearest" }); } }; });
+  const first = (w, o) => { const n = kName(f, w).split(/\s+/)[0], m = kName(f, o).split(/\s+/)[0]; return nkey(n) === nkey(m) ? kName(f, w) : n; }, seen = (w, o) => { const x = bondFind(f, w, o); return !!x && x.steps.some(bdHas); };
+  const rows = [...pairs].filter(([, bs]) => stKey(f, bs[0].a) === bondWho || stKey(f, bs[0].b) === bondWho).map(([key, bs]) => { const me = stKey(f, bs[0].a) === bondWho ? bs[0].a : bs[0].b; return { key, bs, own: me, ot: me === bs[0].a ? bs[0].b : bs[0].a }; });
+  const theirs = rows.filter(r => !seen(r.own, r.ot) && seen(r.ot, r.own)), mine = rows.filter(r => !theirs.includes(r)), split = mine.length && theirs.length, draw = (into, set) => {
+   const list = document.createElement("div"); list.className = "rows"; into.appendChild(list);
+   set.forEach(({ key, bs, own, ot }) => {
     if (key !== bondOpen) {
       const b = document.createElement("button"); b.type = "button"; b.className = "brow"; const bad = bs.some(x => x.steps.some(s => stale.has(s)));
-      b.innerHTML = `<span class="bmain"><span class="bn">${esc(kName(f, bs[0].a) + " & " + kName(f, bs[0].b))}</span>${(bondFind(f, bs[0].b, bs[0].a) ? bs.map(x => [x.a, x]) : bs.map(x => [x.a, x]).concat([[bs[0].b, null]])).map(([w, x]) => { const p = bdPreview(f, x, idx); return `<span class="bp">${esc(kName(f, w))}${p.when ? ` <b class="when">${esc(p.when)}</b>` : ""}: ${esc(p.text)}</span>${p.more ? `<span class="bp when">${esc(p.more)}</span>` : ""}`; }).join("")}</span>${bad ? `<span class="bside"><span class="bt warn">check</span></span>` : ""}`;
+      const ls = [[own, bondFind(f, own, ot)], [ot, bondFind(f, ot, own)]].filter(([, x]) => x && x.steps.some(bdHas)).map(([w, x]) => { const p = bdPreview(f, x, idx); return `<span class="bp bond2"><b>${esc(first(w, w === own ? ot : own))}</b>${p.when ? ` <b class="when">${esc(p.when)}</b>` : ""}: ${esc(p.text)}${p.more ? ` <span class="when">(${esc(p.more)})</span>` : ""}</span>`; });
+      b.innerHTML = `<span class="bmain"><span class="bn">${esc(kName(f, ot))}</span>${ls.join("") || `<span class="bp">Nothing noted yet</span>`}</span>${bad ? `<span class="bside"><span class="bt warn">check</span></span>` : ""}`;
       b.onclick = () => { bondOpen = key; bondStep = null; drawBonds(f); const ed = box.querySelector(".item"); if (ed) ed.scrollIntoView({ block: "nearest" }); };
-      box.appendChild(b); return;
+      list.appendChild(b); return;
     }
-    const d = document.createElement("div"); d.className = "item"; const A = bs[0].a, B = bs[0].b;
+    const d = document.createElement("div"); d.className = "item"; d.style.cssText = "margin:0;border:0;border-radius:0"; if (list.firstChild) d.style.borderTop = "1px solid var(--line)"; 
     d.innerHTML = `<div data-d></div><div class="row"><button class="b" type="button" data-a="done">Done</button><button class="g" type="button" data-a="sug">Suggest</button><button class="g d" type="button" data-a="del" style="margin-left:auto">Delete pair</button></div>`;
     d.querySelector('[data-a="sug"]').onclick = () => bondSuggest(f, { pair: key });
-    const dirs = bs.map(x => [x.a, x.b, x]); if (!bondFind(f, B, A)) dirs.push([B, A, null]);
+    const dirs = [[own, ot, bondFind(f, own, ot) || null], [ot, own, bondFind(f, ot, own) || null]];
     dirs.forEach(([a, b, x], di) => {
       const el = document.createElement("div"); el.style.marginTop = di ? "20px" : "0";
       el.innerHTML = `<h3>How ${esc(kName(f, a))} sees ${esc(kName(f, b))}</h3><div data-s></div><div class="row" style="margin:8px 0 0"><button class="g" type="button" data-add></button></div>`;
       const host = el.querySelector("[data-s]"), steps = x ? x.steps.slice().sort((p, q) => (p.ch ? chIdx(f, p.ch) : -1) - (q.ch ? chIdx(f, q.ch) : -1)) : [], now = x && bondAt(f, x, idx).now;
+      // Only the view that holds now is in sight. Earlier and later ones are folded away, unless one is being edited or needs a look.
+      const main = now || steps[0], old = steps.filter(s => s !== main), fold = old.length ? document.createElement("details") : null;
+      if (fold) { fold.className = "more"; fold.open = old.some(s => s.id === bondStep || stale.has(s)); const lt = old.filter(s => s.ch && chIdx(f, s.ch) > idx && !isBack(f, chIdx(f, s.ch))).length, er = old.length - lt; fold.innerHTML = `<summary>${[er ? er + (er === 1 ? " earlier view" : " earlier views") : "", lt ? lt + " planned for later" : ""].filter(Boolean).join(", ")}</summary>`; }
       steps.forEach(s => {
+        const into = s === main ? host : fold;
         const gone = s.ch && chIdx(f, s.ch) < 0, from = !s.ch ? "From the start" : gone ? "Deleted chapter" : isBack(f, chIdx(f, s.ch)) ? "Only in " + chLabel(f.chapters[chIdx(f, s.ch)], chIdx(f, s.ch)) + " (flashback)" : "From " + chLabel(f.chapters[chIdx(f, s.ch)], chIdx(f, s.ch)), l = { o: s, k: "ev", ch: s.ch, kind: "view" }; l.why = s.ch ? linkWhy(f, l) : "";
         if (s.id !== bondStep) {
           const r = document.createElement("button"); r.type = "button"; r.className = "brow";
-          r.innerHTML = `<span class="bmain"><span class="bn">${esc(from)}</span><span class="bp" style="white-space:normal">${esc(bdText(s) || "Nothing noted yet. Tap to fill in.")}</span></span>${s === now || l.why || (s.ch && chIdx(f, s.ch) > idx) ? `<span class="bside">${s === now ? '<span class="bt on">now</span>' : s.ch && chIdx(f, s.ch) > idx ? '<span class="bt">later</span>' : ""}${l.why ? '<span class="bt warn">check</span>' : ""}</span>` : ""}`;
-          r.onclick = () => { bondStep = s.id; drawBonds(f); }; host.appendChild(r); return;
+          r.innerHTML = `<span class="bmain"><span class="bn">${esc(bdHas(s) ? bdShort(s) : from)}</span>${bdHas(s) ? `<span class="bp">${esc(from)}</span>` : ""}<span class="bp" style="white-space:normal">${esc(bdText(s) || "Nothing noted yet. Tap to fill in.")}</span></span>${s === now || l.why || (s.ch && chIdx(f, s.ch) > idx) ? `<span class="bside">${s === now ? '<span class="bt on">now</span>' : s.ch && chIdx(f, s.ch) > idx ? '<span class="bt">later</span>' : ""}${l.why ? '<span class="bt warn">check</span>' : ""}</span>` : ""}`;
+          r.onclick = () => { bondStep = s.id; drawBonds(f); }; into.appendChild(r); return;
         }
         const e = document.createElement("div"); e.style.cssText = "border:1px solid var(--acc);border-radius:12px;padding:10px 12px;margin:6px 0";
-        e.innerHTML = `<div class="row" style="margin:0;flex-wrap:nowrap"><span class="mute">From</span><select class="grow" style="min-width:0" aria-label="This view starts at">${chOpts(f, s.ch, "The start of the story")}</select><button class="g ib" type="button" aria-label="Remove this view">${svg("close")}</button></div>${l.why ? `<div style="font-size:13px;color:var(--warn);margin-top:6px">${esc(whyText(f, l))}</div>` : ""}${isBack(f, chIdx(f, s.ch)) ? `<div class="mute" style="margin-top:6px">This chapter is a flashback, so this view isn\u2019t carried into later chapters.</div>` : ""}${BD_F.map(([k, lab, ph]) => `<label>${lab}</label><textarea rows="1" style="min-height:44px" data-f="${k}" aria-label="${lab}" placeholder="${ph}">${esc(s[k] || "")}</textarea>`).join("")}`;
+        e.innerHTML = `<div class="row" style="margin:0;flex-wrap:nowrap"><span class="mute">From</span><select class="grow" style="min-width:0" aria-label="This view starts at">${chOpts(f, s.ch, "The start of the story")}</select><button class="g ib" type="button" aria-label="Remove this view">${svg("close")}</button></div>${l.why ? `<div style="font-size:13px;color:var(--warn);margin-top:6px">${esc(whyText(f, l))}</div>` : ""}${isBack(f, chIdx(f, s.ch)) ? `<div class="mute" style="margin-top:6px">This chapter is a flashback, so this view isn\u2019t carried into later chapters.</div>` : ""}<label>Short label</label><input data-f="lab" maxlength="40" autocomplete="off" aria-label="Short label" placeholder="${esc(bdShort(s) || "e.g. quietly curious")}" value="${esc(s.lab || "")}">${BD_F.map(([k, lab, ph]) => `<label>${lab}</label><textarea rows="1" style="min-height:44px" data-f="${k}" aria-label="${lab}" placeholder="${ph}">${esc(s[k] || "")}</textarea>`).join("")}`;
         e.querySelector("select").onchange = ev => {
           const v = ev.target.value; if (x.steps.some(y => y !== s && y.ch === v)) { ev.target.value = s.ch; return setStatus("That chapter already has a view. Edit that one instead.", "info"); }
           s.ch = v; if (v) s.ev = evFor(f, v); else delete s.ev; redo();
         };
-        e.querySelectorAll("[data-f]").forEach(t => { t.oninput = () => { s[t.dataset.f] = t.value; save(); }; requestAnimationFrame(() => autoFit(t)); });
+        e.querySelectorAll("[data-f]").forEach(t => { t.oninput = () => { s[t.dataset.f] = t.value; save(); }; if (t.tagName === "TEXTAREA") requestAnimationFrame(() => autoFit(t)); });
         e.querySelector("button").onclick = () => { const was = x.steps; x.steps = was.filter(y => y !== s); bondStep = null; redo(); setStatus("Removed that view.", "info", { label: "Undo", fn: () => { x.steps = was; save(); if (tab === "bible") { drawBonds(f); drawEvBar(f); } } }); };
-        host.appendChild(e);
+        into.appendChild(e);
       });
-      const add = el.querySelector("[data-add]"); add.textContent = steps.length ? "Add a change" : "Describe this side"; add.disabled = !!steps.length && !f.chapters.length;
+      if (fold) host.appendChild(fold);
+      const add = el.querySelector("[data-add]"); add.textContent = steps.length ? "Add a turning point" : "Describe this side"; add.disabled = !!steps.length && !f.chapters.length;
       add.onclick = () => {
         let ch = "", base = {};
         if (steps.length) {
@@ -6483,8 +6573,8 @@ function drawBondsNow(f) {
           if (i < 0) return setStatus("Every chapter already has a view. Add a chapter first, or edit one above.", "info");
           ch = f.chapters[i].id; base = bondAt(f, x, i).now || {};
         }
-        const y = putView(f, { ...a }, { ...b }, ch, base); bondStep = y.steps.find(s => s.ch === ch).id; redo();
-        const t = box.querySelector("[data-f]"); if (t) { t.scrollIntoView({ block: "center" }); t.focus(); }
+        const y = putView(f, { ...a }, { ...b }, ch, { ...base, lab: "" }); bondStep = y.steps.find(s => s.ch === ch).id; redo();
+        const t = box.querySelector("textarea[data-f]"); if (t) { t.scrollIntoView({ block: "center" }); t.focus(); }
       };
       d.querySelector("[data-d]").appendChild(el);
     });
@@ -6493,9 +6583,18 @@ function drawBondsNow(f) {
       const was = f.bonds; f.bonds = was.filter(x => !bs.includes(x)); if (!f.bonds.length) delete f.bonds; bondOpen = bondStep = null; redo();
       setStatus("Deleted that pair.", "info", { label: "Undo", fn: () => { f.bonds = was; save(); if (tab === "bible") { drawBonds(f); drawEvBar(f); } } });
     };
-    box.appendChild(d);
-  });
+    list.appendChild(d);
+   });
+  };
+  if (mine.length) draw(box, mine);
+  if (split) {
+    const fd = document.createElement("details"); fd.className = "more"; fd.open = theirs.some(r => r.key === bondOpen || r.bs.some(x => x.steps.some(s => stale.has(s)))) || bondTheirs;
+    fd.innerHTML = `<summary>Only they have a view of ${esc(cnt.get(bondWho).n)} (${theirs.length})</summary>`; fd.ontoggle = () => { bondTheirs = fd.open; }; box.appendChild(fd); draw(fd, theirs);
+  } else if (theirs.length) draw(box, theirs);
 }
+let bondTheirs = false;
+// First name for a chip, or the full name when two characters share it.
+const shortBy = (n, all) => { const a = n.split(/\s+/)[0]; return all.filter(([, y]) => nkey(y.n.split(/\s+/)[0]) === nkey(a)).length > 1 ? n : a; };
 
 /* ---------- Story clock ----------
    c.clk = {k, n, u, label, sn, su}. k = how chapter c starts relative to the one before: "now" | "same" | "next" | "after" (n u later) | "back" (a flashback, n u earlier).
@@ -6767,11 +6866,12 @@ async function bondSuggest(f, o = {}) {
   const now = list.map(({ x, s }, i) => `V${i + 1}: ${bdName(f, x)}, from ${s.ch ? "chapter " + (chIdx(f, s.ch) + 1) : "the start (0)"}: ${bdText(s)}`).join("\n").slice(0, 12000);
   const ppl = f.bible.filter(e => e.type === "character" && e.name && (!who || who.some(w => kEnt(f, w) === e))).map(e => `- ${e.name}${e.aliases ? " (also: " + e.aliases + ")" : ""}: ${(e.text || "").replace(/\s+/g, " ").slice(0, who ? 1500 : 300)}`).join("\n").slice(0, 12000);
   const sys = "You are a careful story editor who tracks how characters in a fanfiction see each other. Each direction is separate: A may trust B while B does not trust A.";
-  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CHARACTERS:\n${ppl || "(none listed)"}\n\nCURRENT VIEWS:\n${now || "(none yet)"}\n\nTHE STORY:\n${bondPassages(f, who)}\n\n${note ? "THE AUTHOR ASKS:\n" + note + "\n\n" : ""}TASK: Suggest changes to the views${who ? ` between ${kName(f, who[0])} and ${kName(f, who[1])}, in both directions, and no one else` : " for the pairs that matter most"}. ${note ? "Do what the author asks, even where it changes a current view or goes beyond what is written, and leave everything else alone." : "Go by what the chapters show. Add a view where one is missing or a lasting change is not recorded, and correct one that the text contradicts."} Return ONLY a JSON array, with no prose and no code fences. Each item has:
+  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CHARACTERS:\n${ppl || "(none listed)"}\n\nCURRENT VIEWS:\n${now || "(none yet)"}${sharedLine(f)}\n\nTHE STORY:\n${bondPassages(f, who)}\n\n${note ? "THE AUTHOR ASKS:\n" + note + "\n\n" : ""}TASK: Suggest changes to the views${who ? ` between ${kName(f, who[0])} and ${kName(f, who[1])}, in both directions, and no one else` : " for the pairs that matter most"}. ${note ? "Do what the author asks, even where it changes a current view or goes beyond what is written, and leave everything else alone." : "Go by what the chapters show. Add a view where one that matters is missing or a lasting change is not recorded, and correct one that the text contradicts. Keep each direction to one view plus real turning points, such as a fight, a betrayal or trust won: when something only adds detail, change the view that already holds instead of adding one. Where two views of the same pair say nearly the same thing, remove the later one and fold anything new into the earlier one. Never add a view that only repeats or rewords the one before it."} Return ONLY a JSON array, with no prose and no code fences. Each item has:
 - "id": the current view to change or remove, such as "V1", or "new"
 - "remove": true only to delete that view
 - "from" and "to": whose view it is, and of whom
 - "chapter": the number of the chapter where this view starts, or 0 if it holds from the start of the story. Only chapters listed above
+- "label": the view in 2 to 5 words, such as "Quietly curious"
 - "feels": what they privately feel about, believe about or want from the other, under 25 words
 - "shows": how they act toward them, under 25 words
 - "calls": the nickname or form of address they use; "" if nothing notable
@@ -6782,7 +6882,7 @@ Give the full view each time, not only what changed. A view holds until the next
   setFix(new AbortController()); setStatus(`Reading how they see each other (${model.split("/").pop()})${cg.txt}`, "persist", { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() });
   try {
     const arr = parseBibleJson(await aiText(model, key, sys, user, 8000, fixCtrl.signal)); setFix(null); if (!live(f)) return setStatus("This fic was updated from another tab. Try again.");
-    const items = bondSugItems(f, arr, list, who); if (!items.length) return setStatus("No changes suggested.");
+    const items = bondSugItems(f, dropAmb(f, arr), list, who); if (!items.length) return setStatus("No changes suggested.");
     setStatus(`${items.length} suggestion${items.length === 1 ? "" : "s"} ready.`); const picked = await bondReview(f, items); if (!picked || !picked.length) return setStatus("No bonds changed.");
     if (!live(f)) return setStatus("This fic was updated from another tab. Try again.");
     const was = f.bonds && JSON.parse(JSON.stringify(f.bonds)), redraw = () => { if (tab === "bible") { drawBonds(f); drawEvBar(f); } else if (tab === "write") updCtx(); };
@@ -6801,7 +6901,7 @@ function bondSugItems(f, arr, list, who) {
     const n = parseInt(x.chapter), ch = Number.isFinite(n) ? (n <= 0 ? "" : (f.chapters[n - 1] || {}).id) : cur ? cur.s.ch : undefined; if (ch === undefined) return null;
     const bd = bondFind(f, a, b), at = bd && bd.steps.find(s => s.ch === ch && bdHas(s)), src = cur ? cur.s : at, k = stKey(f, a) + ">" + stKey(f, b) + "@" + ch; if (seen.has(k)) return null;
     const w = { feel: v(x.feels), show: v(x.shows), call: v(x.calls, 200) || (src && src.call) || "" }; if (!(w.feel || w.show)) return null;
-    if (src && src.ch === ch && nkey(bdText(src)) === nkey(bdText(w))) return null; seen.add(k); if (src) seen.add(src);
+    if (src && src.ch === ch && nkey(bdText(src)) === nkey(bdText(w))) return null; w.lab = bdClip(v(x.label, 80)) || (src && nkey(src.feel) === nkey(w.feel) && src.lab) || ""; seen.add(k); if (src) seen.add(src);
     const c = f.chapters.find(y => y.id === ch), q = v(x.quote);
     return { a, b, ch, step: src ? src.id : "", was: src ? src.ch : "", old: src ? bdText(src) : "", w, quote: c && q && hasQuote(c.text, q) ? q : "", reason: v(x.reason, 120) };
   }).filter(Boolean).slice(0, 12);
@@ -6814,9 +6914,9 @@ function bondApplySug(f, it) {
 function bondReview(f, items) {
   return new Promise(res => {
     const d = document.createElement("dialog"); d.className = "ask"; const nm = it => esc(kName(f, it.a) + " \u2192 " + kName(f, it.b)), from = ch => ch ? "From " + chLabel(f.chapters[chIdx(f, ch)], chIdx(f, ch)) : "From the start";
-    d.innerHTML = `<h3>Suggested bonds</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Untick anything you don\u2019t want. You can edit the rest.</p><div style="max-height:56vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" checked><span><b>${it.rm ? "Remove" : it.step ? "Change" : "Add"}</b> \u00b7 ${nm(it)}</span></label>${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.old ? `<div class="mute" style="margin-top:6px">Now, ${esc(from(it.rm ? it.ch : it.was).replace(/^F/, "f"))}: ${esc(it.old)}</div>` : ""}${it.rm ? "" : `${it.quote ? `<div class="mute" style="margin-top:6px">From the chapter: \u201c${esc(it.quote.replace(/^["\u201c]|["\u201d]$/g, ""))}\u201d</div>` : ""}<label>Starts</label><select data-c="${i}" aria-label="Starts: ${nm(it)}">${chOpts(f, it.ch, "The start of the story")}</select>${BD_F.map(([k, l, ph]) => `<label>${l}</label><textarea data-${k}="${i}" rows="1" style="min-height:44px" aria-label="${l}: ${nm(it)}" placeholder="${ph}">${esc(it.w[k])}</textarea>`).join("")}`}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
+    d.innerHTML = `<h3>Suggested bonds</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Untick anything you don\u2019t want. You can edit the rest.</p><div style="max-height:56vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" checked><span><b>${it.rm ? "Remove" : it.step ? "Change" : "Add"}</b> \u00b7 ${nm(it)}</span></label>${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.old ? `<div class="mute" style="margin-top:6px">Now, ${esc(from(it.rm ? it.ch : it.was).replace(/^F/, "f"))}: ${esc(it.old)}</div>` : ""}${it.rm ? "" : `${it.quote ? `<div class="mute" style="margin-top:6px">From the chapter: \u201c${esc(it.quote.replace(/^["\u201c]|["\u201d]$/g, ""))}\u201d</div>` : ""}<label>Starts</label><select data-c="${i}" aria-label="Starts: ${nm(it)}">${chOpts(f, it.ch, "The start of the story")}</select><label>Short label</label><input data-lab="${i}" maxlength="40" autocomplete="off" aria-label="Short label: ${nm(it)}" placeholder="${esc(bdShort(it.w))}" value="${esc(it.w.lab || "")}">${BD_F.map(([k, l, ph]) => `<label>${l}</label><textarea data-${k}="${i}" rows="1" style="min-height:44px" aria-label="${l}: ${nm(it)}" placeholder="${ph}">${esc(it.w[k])}</textarea>`).join("")}`}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
     document.body.appendChild(d); let out = null; const val = (k, i) => d.querySelector(`[data-${k}="${i}"]`).value;
-    d.querySelectorAll("button[data-v]").forEach(b => { b.onclick = () => { if (b.dataset.v === "ok") out = items.map((it, i) => !d.querySelector(`[data-i="${i}"]`).checked ? null : it.rm ? it : { ...it, ch: val("c", i), quote: val("c", i) === it.ch ? it.quote : "", w: Object.fromEntries(BD_F.map(([k]) => [k, val(k, i).trim()])) }).filter(it => it && (it.rm || bdHas(it.w))); d.close(); }; });
+    d.querySelectorAll("button[data-v]").forEach(b => { b.onclick = () => { if (b.dataset.v === "ok") out = items.map((it, i) => !d.querySelector(`[data-i="${i}"]`).checked ? null : it.rm ? it : { ...it, ch: val("c", i), quote: val("c", i) === it.ch ? it.quote : "", w: Object.fromEntries(["lab"].concat(BD_F.map(([k]) => k)).map(k => [k, val(k, i).trim()])) }).filter(it => it && (it.rm || bdHas(it.w))); d.close(); }; });
     d.addEventListener("close", () => { d.remove(); res(out); }); openDlg(d); d.querySelectorAll("textarea").forEach(autoFit);
   });
 }
@@ -6956,7 +7056,7 @@ function frExtras(f) {
   f.bible.forEach(e => { ["name", "aliases", "text"].forEach(k => add("Bible: " + (e.name || "unnamed"), e, k)); (e.vers || []).forEach(v => add("Bible: " + (e.name || "unnamed"), v, "text")); ["how", "lines", "never"].forEach(k => add("Voice: " + (e.name || "unnamed"), e.voice, k)); });
   (f.outline || []).forEach(o => add("Outline", o, "text"));
   (f.secrets || []).forEach(x => { add("Secrets", x, "text"); add("Secrets", x.own, "name"); x.who.forEach(w => add("Secrets", w, "name")); (x.bel || []).forEach(w => { add("Secrets", w, "name"); add("Secrets", w, "text"); }); (x.clues || []).forEach(k => add("Secrets", k, "text")); });
-  (f.bonds || []).forEach(x => { [x.a, x.b].forEach(w => add("How they see each other", w, "name")); x.steps.forEach(s => ["feel", "show", "call"].forEach(k => add("How they see each other", s, k))); });
+  (f.bonds || []).forEach(x => { [x.a, x.b].forEach(w => add("How they see each other", w, "name")); x.steps.forEach(s => ["lab", "feel", "show", "call"].forEach(k => add("How they see each other", s, k))); });
   f.chapters.forEach(c => { add("Point of view", c.pov, "name"); (c.povs || []).forEach(x => add("Point of view", x.pov, "name")); add("Story clock", c.clk, "label"); if (c.plan) { ["idea", "who", "end"].forEach(k => add("Scene plan", c.plan, k)); c.plan.beats.forEach(b => add("Scene plan", b, "text")); } });
   f.chapters.forEach(c => (c.state || []).forEach(w => ["name", "at", "cond", "has"].forEach(k => add("Where everyone is", w, k))));
   return out;
@@ -7187,6 +7287,7 @@ function remapFic(f, sm) {
   f.chat.forEach(x => { if (x.ch) x.ch = id(x.ch); });
   f.sources.forEach(s => { s.id = uid(); s.chs = s.chs.map(id); });
   f.bible.forEach(e => { const n = uid(); m.set(e.id, n); e.id = n; if (e.from) e.from = id(e.from); (e.vers || []).forEach(v => { v.ch = id(v.ch); }); });
+  f.chapters.forEach(c => { if (c.skip) c.skip = c.skip.map(id); });
   (f.secrets || []).forEach(x => { x.id = uid(); if (x.from) x.from = id(x.from); if (x.own && x.own.e) x.own.e = id(x.own.e); x.who.forEach(w => { if (w.ch) w.ch = id(w.ch); if (w.e) w.e = id(w.e); }); if (x.rd && x.rd.ch) x.rd.ch = id(x.rd.ch); (x.clues || []).forEach(k => { k.id = uid(); if (k.ch) k.ch = id(k.ch); }); (x.bel || []).forEach(w => { w.id = uid(); if (w.ch) w.ch = id(w.ch); if (w.e) w.e = id(w.e); }); });
   f.chapters.forEach(c => (c.state || []).forEach(w => { if (w.e) w.e = id(w.e); }));
   (f.bonds || []).forEach(x => { x.id = uid(); [x.a, x.b].forEach(w => { if (w.e) w.e = id(w.e); }); x.steps.forEach(s => { if (s.ch) s.ch = id(s.ch); }); });
