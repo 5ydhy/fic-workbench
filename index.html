@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MFW3COb6mxmt2z1VKkAxTFgo7utCKERswp0dNBMOEXk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wdZpNVSOxlryRnxs45YCyv8KPFEaWvK98FuZ//KlHw8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -4389,8 +4389,8 @@ function buildContext(f, c, extra, chat, all, span) {
   /* Where to look for names. Writing on: the recent text, the end of the last chapter, the summaries and the author's notes. Editing a passage: that passage and what is around it.
      extra is the author's instruction, except in an edit, where it is mostly the passage itself. */
   const edit = !!span && span[0] !== span[1], body = !span ? c.text.slice(-6000) : c.text.slice(Math.max(0, span[0] - (edit ? 3000 : 6000)), span[1] + 1500);
-  const prevEnd = idx > 0 && (!edit || span[0] < 2500) ? f.chapters[idx - 1].text.slice(-2500) : "", notes = [c.must || "", edit ? "" : c.next, edit ? "" : plHay(c)].join(" ");
-  const scene = sceneBack(c.text, span ? span[0] : c.text.length), isIn = entMatcher(f, segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov)).filter(Boolean)), hay = mkHay([body, scene, prevEnd, extra, notes, edit ? "" : c.summary + " " + lastSum].join("\n"), (edit ? "" : extra + " ") + notes);
+  const prevEnd = idx > 0 && !isBack(f, idx) && (!edit || span[0] < 2500) ? f.chapters[idx - 1].text.slice(-2500) : "", notes = [c.must || "", edit ? "" : c.next, edit ? "" : plHay(c)].join(" ");
+  const scene = sceneBack(c.text, span ? span[0] : c.text.length), isIn = entMatcher(f, segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov)).filter(Boolean)), hay = mkHay([body, scene, prevEnd, extra, notes, edit ? "" : c.summary + " " + (isBack(f, idx) ? "" : lastSum)].join("\n"), (edit ? "" : extra + " ") + notes);
   const povs = segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov) || { name: x.v.pov.name }), isPov = e => povs.some(pov => e.id ? e.id === pov.id : nkey(e.name) === nkey(pov.name));   // the point-of-view character is always in the scene, even when the text only says "I"
   const need = [], hit = [], held = [], at = idx < 0 || all ? 1e9 : idx;
   const bib = f.bible.filter(e => { if (!entHeld(f, e, at)) return true; held.push(e.name || "(unnamed)"); return false; }).map(e => e.vers && e.vers.length ? { ...e, text: entText(f, e, at) } : e);
@@ -6288,7 +6288,13 @@ function bondAt(f, x, idx) {
     if (!bdHas(s)) return; const i = s.ch ? chIdx(f, s.ch) : -1; if ((s.ch && i < 0) || (i !== idx && isBack(f, i))) return;   // a flashback's view stays in the flashback
     if (i === idx) here = s; else if (i > idx) later = true; else if (i > -1 && !isPast(f, i, idx)) return; else if (i >= wi) { was = s; wi = i; }
   });
+  if (here && isBack(f, idx)) was = null;   // a flashback's own view is how they saw each other then, for the whole chapter
   return { was, here, later, now: here || was };
+}
+// What a view left blank under "Calls them" falls back to: the latest earlier view of the same direction that names one. A flashback's view only counts inside it.
+function bdCallBefore(f, x, s) {
+  const i = s.ch ? chIdx(f, s.ch) : -1; if (s.ch && isBack(f, i)) return "";
+  return (x.steps.filter(y => y !== s && (y.call || "").trim() && (y.ch ? chIdx(f, y.ch) : -1) < i && !(y.ch && (chIdx(f, y.ch) < 0 || isBack(f, chIdx(f, y.ch))))).sort((a, b) => (a.ch ? chIdx(f, a.ch) : -1) - (b.ch ? chIdx(f, b.ch) : -1)).pop() || {}).call || "";
 }
 function putView(f, a, b, ch, v, q) {
   let x = bondFind(f, a, b); if (!x) { x = { id: uid(), a, b, steps: [] }; f.bonds = (f.bonds || []).concat([x]); }
@@ -6345,13 +6351,14 @@ function bondsAll(f) {
 function bondsBlock(f, idx, inText, pov, omni) {
   const names = [], lines = []; let used = 0, cut = 0; const inS = w => inText(kEnt(f, w) || { name: w.name, type: "character" }), pk = pov ? stKey(f, pov) : "";
   (f.bonds || []).forEach(x => {
-    const { was, here, later } = bondAt(f, x, idx); if (!(was || here) || stKey(f, x.a) === stKey(f, x.b) || !inS(x.a) || !inS(x.b)) return;
-    const lab = pk && stKey(f, x.a) !== pk ? "Feels (private, and unknown to the narration)" : "Feels (private)";
+    const at = bondAt(f, x, idx); if (!(at.was || at.here) || stKey(f, x.a) === stKey(f, x.b) || !inS(x.a) || !inS(x.b)) return;
+    const lab = pk && stKey(f, x.a) !== pk ? "Feels (private, and unknown to the narration)" : "Feels (private)", keep = s => s && !(s.call || "").trim() && bdCallBefore(f, x, s) ? { ...s, call: bdCallBefore(f, x, s) } : s;
+    const was = keep(at.was), here = keep(at.here), later = at.later;
     const line = `- ${bdName(f, x)}. ` + (was && here ? `As this chapter opens: ${bdText(was, lab)} Changes during this chapter to: ${bdText(here, lab)} (keep the opening view until the moment it changes in the text)` : bdText(was || here, lab)) + (later ? " (More changes are planned for later chapters. Do not get there early.)" : "");
     if (used + line.length > BD_CAP) { cut++; return; }
     used += line.length; lines.push(line); names.push(bdName(f, x));
   });
-  return { names, cut, text: lines.length ? "HOW THEY SEE EACH OTHER (at this point in the story. Each line is one direction: how the first character sees the second. " + (omni === "mix" ? "The narration may state a private feeling only in a part whose point of view allows it, and" : omni ? "The narrator may go into private feelings, but" : "Private feelings show only through what they do, say and avoid, and") + " the other character does not know them. Do not skip ahead: no sudden closeness, confession, break or reconciliation unless a line here, the TASK, the chapter goals or the outline calls for it. Where the bible describes the relationship differently, this list is right. This limits the story text, not your discussion with the author.)\n" + lines.join("\n") : "" };
+  return { names, cut, text: lines.length ? "HOW THEY SEE EACH OTHER (at this point in the story. Each line is one direction: how the first character sees the second. " + (isBack(f, idx) ? "This chapter is a flashback: a view set only for it is how they saw each other then. Any other view describes the present day, and back then they may not have met yet or may have felt differently, so go by the chapter. " : "") + (omni === "mix" ? "The narration may state a private feeling only in a part whose point of view allows it, and" : omni ? "The narrator may go into private feelings, but" : "Private feelings show only through what they do, say and avoid, and") + " the other character does not know them. Do not skip ahead: no sudden closeness, confession, break or reconciliation unless a line here, the TASK, the chapter goals or the outline calls for it. Where the bible describes the relationship differently, this list is right. This limits the story text, not your discussion with the author.)\n" + lines.join("\n") : "" };
 }
 const povName = (f, c) => c.pov ? kName(f, c.pov) : c.omni ? "Omniscient" : "";
 /* Point-of-view changes inside a chapter: c.povs = [{id, pre, post, pov | omni, old}]. Each starts at a paragraph and holds until the next one.
@@ -6544,7 +6551,7 @@ function drawBondsNow(f) {
       const host = el.querySelector("[data-s]"), steps = x ? x.steps.slice().sort((p, q) => (p.ch ? chIdx(f, p.ch) : -1) - (q.ch ? chIdx(f, q.ch) : -1)) : [], now = x && bondAt(f, x, idx).now;
       // Only the view that holds now is in sight. Earlier and later ones are folded away, unless one is being edited or needs a look.
       const main = now || steps[0], old = steps.filter(s => s !== main), fold = old.length ? document.createElement("details") : null;
-      if (fold) { fold.className = "more"; fold.open = old.some(s => s.id === bondStep || stale.has(s)); const lt = old.filter(s => s.ch && chIdx(f, s.ch) > idx && !isBack(f, chIdx(f, s.ch))).length, er = old.length - lt; fold.innerHTML = `<summary>${[er ? er + (er === 1 ? " earlier view" : " earlier views") : "", lt ? lt + " planned for later" : ""].filter(Boolean).join(", ")}</summary>`; }
+      if (fold) { fold.className = "more"; fold.open = old.some(s => s.id === bondStep || stale.has(s)); const fb = old.filter(s => s.ch && isBack(f, chIdx(f, s.ch))).length, lt = old.filter(s => s.ch && chIdx(f, s.ch) > idx && !isBack(f, chIdx(f, s.ch))).length, er = old.length - lt - fb; fold.innerHTML = `<summary>${[er ? er + (er === 1 ? " earlier view" : " earlier views") : "", lt ? lt + " planned for later" : "", fb ? fb + (fb === 1 ? " flashback view" : " flashback views") : ""].filter(Boolean).join(", ")}</summary>`; }
       steps.forEach(s => {
         const into = s === main ? host : fold;
         const gone = s.ch && chIdx(f, s.ch) < 0, from = !s.ch ? "From the start" : gone ? "Deleted chapter" : isBack(f, chIdx(f, s.ch)) ? "Only in " + chLabel(f.chapters[chIdx(f, s.ch)], chIdx(f, s.ch)) + " (flashback)" : "From " + chLabel(f.chapters[chIdx(f, s.ch)], chIdx(f, s.ch)), l = { o: s, k: "ev", ch: s.ch, kind: "view" }; l.why = s.ch ? linkWhy(f, l) : "";
