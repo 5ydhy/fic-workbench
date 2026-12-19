@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6EL0iYupUGK4H7Uey7+iDoBkKrbVvLMZfKsiJvJDHFs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BL8I67laRrHLhhfTuqu0EUp2JY/MIVHHQ8qSR2uQnvo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -224,9 +224,15 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
 .dots i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:gendot 1s ease-in-out infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes gendot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.cwait{display:flex;align-items:center;gap:12px;min-height:28px;color:var(--mute);font-size:14px}
+.cwait svg{flex:none;width:58px;height:22px;overflow:visible;fill:none;stroke:var(--acc);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cwait path{stroke-dasharray:100 100;animation:inkline 2.6s ease-in-out infinite}
+.cwait .cw-line{stroke:var(--line);animation:none;stroke-width:1.5}
+.cwait .cw-sec{font-variant-numeric:tabular-nums;opacity:.75}
+@keyframes inkline{0%{stroke-dashoffset:100}45%,60%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
 textarea.prose[readonly]{animation:genglow 1.4s ease-in-out infinite}
 @keyframes genglow{0%,100%{box-shadow:0 2px 0 0 color-mix(in srgb,var(--acc) 20%,transparent)}50%{box-shadow:0 2px 0 0 var(--acc)}}
-@media (prefers-reduced-motion:reduce){.cmd.busy::before{animation:none;background-size:100% 100%;opacity:.6}.dots i,textarea.prose[readonly]{animation:none}}
+@media (prefers-reduced-motion:reduce){.cmd.busy::before{animation:none;background-size:100% 100%;opacity:.6}.dots i,.cwait path,textarea.prose[readonly]{animation:none}}
 @media (pointer:coarse){.prose{font-size:max(16px,var(--fs,17px))}}
 /* One toolbar row. On phones it shows what fits the moment: chapter picker when idle, formatting and jumps while typing or in full view. */
 #chSel{flex:1 1 160px;min-width:0;min-height:44px;text-overflow:ellipsis}
@@ -610,6 +616,22 @@ const DB = {
     qv.onerror = () => no(qv.error);
   } catch (e) { no(e); } }); }
 };
+/* Phones drop the database connection while the app is in the background, for example when the file picker is open. Every call after that fails until it is opened again,
+   so each operation reopens it and tries once more. A full disk is the one failure that trying again cannot fix. */
+const isFull = e => !!e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || ""));
+let _reopen = null;
+function dbReopen() {
+  return _reopen || (_reopen = (async () => {
+    const old = DB.db; try { old.close(); } catch (e) {}
+    for (const ms of [0, 300, 1200]) { if (ms) await new Promise(r => setTimeout(r, ms)); if (await Promise.race([DB.open(), new Promise(r => setTimeout(r, 4000, false))])) return true; }
+    DB.db = old; return false;
+  })().finally(() => { _reopen = null; }));
+}
+async function dbTry(fn) {
+  try { return await fn(); }
+  catch (e) { if (!DB.db || isFull(e) || (e && e.name === "DataCloneError") || wiped || !await dbReopen()) throw e; return fn(); }
+}
+let wiped = false;   // set when all data is being deleted, so nothing brings the database back
 // Version history on demand. Snapshots taken for a chapter that isn't loaded yet wait in snapPend and are added once its history arrives.
 const snapWait = new Map(), snapPend = new Map();
 function adoptSnaps(id, a) {
@@ -644,6 +666,7 @@ DB.putMany = ops => new Promise((ok, no) => { try {
   ops.forEach(([k, v]) => v == null ? st.delete(k) : st.put(v, k));
   t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error);
 } catch (e) { no(e); } });
+["read", "commit", "get", "del", "set", "prefix", "putMany"].forEach(k => { const fn = DB[k]; DB[k] = (...a) => dbTry(() => fn.apply(DB, a)); });
 // Undo/redo stacks survive reloads: mirrored to IndexedDB as "un:<chapterId>".
 const undoSaved = new Map(), sameArr = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 // Only the newest few undo/redo states go to disk (the in-memory stacks stay at 15), so a long chapter edited a lot can't bloat storage.
@@ -812,7 +835,7 @@ function showConflict() {
 // Delete everything. The store is emptied in a transaction we wait for (so a reload can never bring the data back), then the database itself is removed on a best-effort basis.
 async function wipeAll() {
   const was = [ready, conflict];
-  ready = false; conflict = true; clearTimeout(_st);
+  wiped = true; ready = false; conflict = true; clearTimeout(_st);
   try {
     await _pq;
     localStorage.removeItem(KEY); localStorage.removeItem(LG_KEY); localStorage.removeItem(SP_LS);
@@ -824,7 +847,7 @@ async function wipeAll() {
       await new Promise(res => { try { const r = indexedDB.deleteDatabase("ficWorkbench"); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch (e) { res(); } setTimeout(res, 2000); });
     }
     return true;
-  } catch (e) { ready = was[0]; conflict = was[1]; return false; }
+  } catch (e) { wiped = false; ready = was[0]; conflict = was[1]; return false; }
 }
 async function persistOnce(retry) {
   if (conflict) return;
@@ -871,8 +894,20 @@ async function persistOnce(retry) {
       if (used && used !== fbStage) setStatus("Browser storage is full, so this device is saving without " + FALLBACK_STAGES[used][0] + ". Your chapters are intact, but version history and undo are not kept in this mode. Export a JSON backup in Settings.", "err");
       fbStage = used;
     }
-  } catch (e) { sentFx.forEach(id => fxDirty.add(id)); setStatus("Could not save: browser storage is full or blocked. Export a backup.", "err"); }
+    saveOk();
+  } catch (e) { sentFx.forEach(id => fxDirty.add(id)); await saveFailed(e); }
 }
+// A save that failed is tried again by itself, and the message says what went wrong. saveErr stays set until one works.
+let saveErr = null, saveTries = 0, _saveT = null;
+function saveOk() { clearTimeout(_saveT); if (saveErr) { saveErr = null; saveTries = 0; if (!conflict) setStatus("Saved. Everything is stored again."); } }
+async function saveFailed(e) {
+  const full = isFull(e) || (e && e.message === "storage full"); saveErr = e || new Error("unknown");
+  let room = ""; if (full) try { const q = await navigator.storage.estimate(); if (q && q.quota) room = ` (using ${(q.usage / 1048576).toFixed(1)} of ${Math.round(q.quota / 1048576).toLocaleString()} MB)`; } catch (_) {}
+  setStatus(full ? `Not saved: this browser\u2019s storage is full${room}. Keep this tab open and export a backup. Freeing some space on the device can help.`
+    : `Not saved yet: the browser isn\u2019t answering (${(e && e.name) || "unknown error"}). Trying again by itself. Keep this tab open.`, "err", { label: "Export", fn: () => dlState("fic-workbench-unsaved-") });
+  clearTimeout(_saveT); _saveT = setTimeout(() => { if (ready && !conflict) persist(); }, Math.min(60e3, 3000 * 2 ** saveTries++));
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && saveErr && ready && !conflict) persist(); });
 const ficTotalWords = f => f.chapters.reduce((m, c) => m + chWords(c), 0);
 const resetSessionBaseline = () => { sessionStartByFic.clear(); S.fics.forEach(f => sessionStartByFic.set(f.id, ficTotalWords(f))); };
 // Replacing S while a dialog or job holds references to the old fics would make their changes land on objects that are no longer saved, so wait until the screen is idle.
@@ -898,7 +933,7 @@ async function syncFromDisk() {
 const resync = () => { if (ready && !conflict && !_st && !ctrl && !chatCtrl && !fixCtrl && !document.querySelector("dialog[open]")) syncFromDisk(); };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resync(); });
 addEventListener("pageshow", resync); addEventListener("focus", resync);
-if (bc) bc.onmessage = e => { if (e.data === "wipe") { ready = false; conflict = true; clearTimeout(_st); location.reload(); return; } if (ready && !conflict && e.data > rev && !_st && !ctrl && !chatCtrl && !fixCtrl) syncFromDisk(); };
+if (bc) bc.onmessage = e => { if (e.data === "wipe") { wiped = true; ready = false; conflict = true; clearTimeout(_st); location.reload(); return; } if (ready && !conflict && e.data > rev && !_st && !ctrl && !chatCtrl && !fixCtrl) syncFromDisk(); };
 function flush() { clearTimeout(_st); _st = null; if (ready) return persist(); }
 const totalAllWords = () => S.fics.reduce((n, f) => n + ficTotalWords(f), 0);
 // Without IndexedDB (Private Mode, blocked storage) work lives in localStorage only: it can vanish when the tab closes, and snapshots and undo are not kept. Say so once per session.
@@ -3794,7 +3829,7 @@ async function spendRead() { try { return spClean(DB.db ? await DB.get("spend") 
 function spendAdd(k, v, fid, title) {
   const add = x => { const a = x.d[k] || [0, 0, 0, 0]; x.d[k] = a.map((n, i) => n + v[i]); if (fid) x.t[fid] = title; return x; };
   if (!DB.db) { try { localStorage.setItem(SP_LS, JSON.stringify(add(spClean(JSON.parse(localStorage.getItem(SP_LS) || "null"))))); } catch (e) {} return Promise.resolve(); }
-  return new Promise(ok => { try { const t = DB.db.transaction("kv", "readwrite"), st = t.objectStore("kv"), g = st.get("spend"); g.onsuccess = () => st.put(add(spClean(g.result)), "spend"); t.oncomplete = t.onerror = t.onabort = () => ok(); } catch (e) { ok(); } });
+  return dbTry(() => new Promise((ok, no) => { try { const t = DB.db.transaction("kv", "readwrite"), st = t.objectStore("kv"), g = st.get("spend"); g.onsuccess = () => st.put(add(spClean(g.result)), "spend"); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); } catch (e) { no(e); } })).catch(() => {});
 }
 // What a finished (or stopped) request cost. rec.out = the characters that arrived, used when the reply was cut off before its usage.
 function spendCost(rec) {
@@ -3935,11 +3970,11 @@ async function fetchOR(body, key, signal) {
   }
 }
 
-async function streamOR(body, key, signal, onDelta) {
+async function streamOR(body, key, signal, onDelta, onThink) {
   const r = await fetchOR(body, key, signal); r.rec.out = 0;
-  try { return await readStream(r, signal, dl => { r.rec.out += dl.length; onDelta(dl); }); } finally { noteSpend(r.rec); }
+  try { return await readStream(r, signal, dl => { r.rec.out += dl.length; onDelta(dl); }, onThink); } finally { noteSpend(r.rec); }
 }
-async function readStream(r, signal, onDelta) {
+async function readStream(r, signal, onDelta, onThink) {
   const rd = r.body.getReader(), dec = new TextDecoder();
   let buf = "", finish = null, err = null;
   const proc = ln => {
@@ -3956,6 +3991,7 @@ async function readStream(r, signal, onDelta) {
     if (ch.finish_reason) finish = ch.finish_reason;
     const dl = ch.delta && ch.delta.content;
     if (dl) onDelta(dl);
+    else if (onThink && ch.delta && (ch.delta.reasoning || ch.delta.reasoning_content || (ch.delta.reasoning_details || []).length)) onThink();
   };
   for (;;) {
     let chunk;
@@ -4321,9 +4357,9 @@ function buildContext(f, c, extra, chat, all, span) {
     f.premise ? `PREMISE / CANON DIVERGENCE:\n${f.premise}` : "",
     srcBlock,
     prev ? `PREVIOUS CHAPTERS:\n${prev}` : "",
-    chat ? "" : "Output only story text unless asked otherwise."
+    chat ? "THE AUTHOR'S BIBLE TABS: the notes below come from the author's app, so you can read them. The author may call them by their tab names: Entries = STORY BIBLE, Secrets = SECRETS, Bonds = HOW THEY SEE EACH OTHER, Status = WHERE EVERYONE IS, Story = STORY CLOCK and STORY OUTLINE or OPEN PLOT THREADS. Naming Secrets, Bonds, Status, or the outline or story clock in a message sends that tab in full; otherwise only what fits this chapter and the message is included. So if something is missing, say it wasn't sent with this message, not that it doesn't exist or that you can't read the tab. You can't change the tabs yourself." : "Output only story text unless asked otherwise."
   ].filter(Boolean).join("\n\n");
-  const plan = outlineBlock(f, at), inText = e => isPov(e) || isIn(e, hay), sec = secretsBlock(f, at, inText, segs.length > 1 ? segs.some(x => x.v.omni) && "mix" : segs[0].v.omni), stat = statusBlock(f, at, inText), bonds = bondsBlock(f, at, inText, segs.length === 1 && segs[0].v.pov, segs.length > 1 ? "mix" : segs[0].v.omni), clock = clockBlock(f, at), voice = voiceBlock(bib, inText);
+  const askStory = chat && asksTab(extra, STORY_ASK), plan = askStory ? outlineAll(f) : outlineBlock(f, at), inText = e => isPov(e) || isIn(e, hay), sec = chat && asksTab(extra, SEC_ASK) ? secretsAll(f) : secretsBlock(f, at, inText, segs.length > 1 ? segs.some(x => x.v.omni) && "mix" : segs[0].v.omni), stat = chat && asksTab(extra, ST_ASK) ? statusAll(f) : statusBlock(f, at, inText), bonds = chat && asksTab(extra, BD_ASK) ? bondsAll(f) : bondsBlock(f, at, inText, segs.length === 1 && segs[0].v.pov, segs.length > 1 ? "mix" : segs[0].v.omni), clock = askStory ? clockAll(f) : clockBlock(f, at), voice = voiceBlock(bib, inText);
   const sysB = [povBlock(f, c, segs), clock, plan.text, sec.text, bonds.text, voice.text, stat.text, picked.length ? `STORY BIBLE:\n${picked.map(e => `[${e.type}] ${e.name}: ${trimmed.get(e) || e.text}`).join("\n")}` : ""].filter(Boolean).join("\n\n"), system = sysB ? sysA + "\n\n" + sysB : sysA;
   return { held, short: [...trimmed.keys()].map(e => e.name || "(unnamed)"), sec, stat, bonds, voice, clock: idx < 0 ? "" : clkShort(f, idx), pov: povName(f, segs[segs.length - 1].v), povHere: !!(c.povs && c.povs.length), povLost: povLost(c), plan: plan.items, planCut: plan.cut, nstale: before.filter(sumStale).length, system, sysA, sysB, dropped, droppedNames, used, cap: BIBLE_CAP, idle: bib.filter(e => (e.name || e.text) && !need.includes(e) && !hit.includes(e)).map(e => e.name || "(unnamed)"), unsum, names: picked.map(e => e.name || "(unnamed)"), nsum: before.filter(x => x.summary.trim()).length, nsrc: useSrc ? srcOn.length : 0, srcTok: estTok(srcBlock) };
 }
@@ -4958,7 +4994,7 @@ function renderMsgCard(f, x, busy, idx) {
   if (x.role === "assistant") t.innerHTML = renderMd(x.content);
   else t.textContent = x.content;
   d.appendChild(t);
-  if (live) { liveEl = t; return d; }
+  if (live) { liveEl = t; if (chatWait && !x.content.trim()) t.innerHTML = waitHtml(); return d; }
 
   const long = isMsgLong(x);
   const toggleExp = () => {
@@ -5167,10 +5203,21 @@ function updChatCtx() {
   }
   el.style.cursor = "pointer"; el.setAttribute("role", "button"); el.title = "Tap to see the last prompt sent"; el.onclick = showLastPrompt; keyTap(el);
 }
+// Shown in the reply bubble until its first words arrive: a line of ink being written, what the model is doing, and for how long.
+let chatWait = null;
+const waitText = () => { const n = prettyModel(chatWait.model), s = (Date.now() - chatWait.at) / 1000; return chatWait.think ? (s > 40 ? n + " is still thinking" : n + " is thinking") : s > 40 ? "Still waiting for " + n : "Waiting for " + n; };
+const waitSecs = () => { const s = Math.floor((Date.now() - chatWait.at) / 1000); return s < 3 ? "" : s < 60 ? s + "s" : Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s"; };
+const waitHtml = () => `<div class="cwait"><svg viewBox="0 0 58 22" aria-hidden="true"><path class="cw-line" d="M2 20H56"/><path pathLength="100" d="M3 14c4-9 9-11 9-6s-5 9-2 9 5-9 9-9-2 9 2 9 5-10 9-10-3 10 1 10 5-8 8-8-1 8 3 8 6-5 13-6"/></svg><span role="status" data-w>${esc(waitText())}</span><span class="cw-sec" aria-hidden="true">${waitSecs()}</span></div>`;
+function waitTick() {
+  const el = chatWait && liveEl && liveEl.querySelector(".cwait"); if (!el) return;
+  const w = el.querySelector("[data-w]"), t = waitText(); if (w.textContent !== t) w.textContent = t; el.querySelector(".cw-sec").textContent = waitSecs();
+}
+function waitEnd() { if (chatWait) clearInterval(chatWait.timer); chatWait = null; }
 async function chatStream(f, c, u, a, prevText, isNewUser) {
   const key = S.settings.key.trim(), model = S.settings.chatModel || defChat();
   const { sysMsg, turns } = chatBuild(f, c, u, model);
   chatCtrl = new AbortController(); chatFic = f.id; chatLive = a; chatFresh.add(a); chatShown.delete(a);
+  waitEnd(); chatWait = { at: Date.now(), model, think: false, timer: setInterval(waitTick, 1000) };
   drawMsgs(isNewUser); syncChat();
   let err = null, fin = null;
   const paintLive = mkPainter(() => {
@@ -5184,11 +5231,12 @@ async function chatStream(f, c, u, a, prevText, isNewUser) {
     fin = await streamOR(
       { model, stream: true, max_tokens: chatMaxTok(), temperature: clampModelTemp(model, getChatTemp()), ...extraParams(model, "chat", S.settings.chatThink), messages: [sysMsg, ...turns] },
       key, chatCtrl.signal,
-      dl => { a.content += dl; dirtyFx(f); if (liveEl) paintLive(); }
+      dl => { a.content += dl; dirtyFx(f); if (!a.content.trim()) return; waitEnd(); if (liveEl) paintLive(); },
+      () => { if (chatWait && !chatWait.think) { chatWait.think = true; waitTick(); } }
     );
   } catch (e) { if (e.name !== "AbortError") err = e.message; }
   const ab = chatCtrl.signal.aborted;
-  chatCtrl = null; chatLive = null;
+  waitEnd(); chatCtrl = null; chatLive = null;
   if (!a.content.trim()) {
     if (prevText) {
       a.content = prevText;
@@ -5461,8 +5509,8 @@ function viewSettings(m) {
       S = d; snaps = sm; snapPend.clear(); snapLoaded = new Set(); S.fics.forEach(f => f.chapters.forEach(c => snapLoaded.add(c.id))); snapBase = new Map(); HIST_STACK.clear(); cands = null; chatEdit = null;
       S.fics.forEach(dirtyFx);
       resetSessionBaseline();
-      save(true); render();
-      setStatus("Imported " + S.fics.length + " fic" + (S.fics.length === 1 ? "" : "s") + ".");
+      render(); await save(true); if (saveErr || conflict) return;   // saveFailed has said so; it is on screen but not stored yet
+      setStatus("Imported and saved " + S.fics.length + " fic" + (S.fics.length === 1 ? "" : "s") + ".");
     } catch (err) { setStatus("Import failed: " + err.message, "err"); }
   };
   $("delOne").onclick = () => { const f = S.fics.find(x => x.id === $("delSel").value); if (f) deleteFic(f); };
@@ -6177,6 +6225,52 @@ function putView(f, a, b, ch, v, q) {
   let s = x.steps.find(y => y.ch === ch); if (!s) { s = { id: uid(), ch }; x.steps.push(s); }
   BD_F.forEach(([k]) => { s[k] = v[k] || ""; }); if (ch) s.ev = evFor(f, ch, q); else delete s.ev;
   return x;
+}
+/* Chat only: when the author's message names a tab, all of it is sent, with chapters, instead of only what fits the chapter. These are for discussing the notes, never for writing story text. */
+const TAB_ANY = /\b(all|every|each|whole|entire|full)\b[^.?!\n]{0,30}\b(tabs?|bible)\b/i, asksTab = (t, re) => re.test(t) || TAB_ANY.test(t), TAB_CAP = 16000;
+const SEC_ASK = /\bsecrets?\b/i, ST_ASK = /\bstatus(es)?\b/i, STORY_ASK = /\b(outlines?|(plot|open|story) threads?|threads|(planned|story|plot) beats?|beats|timeline|story (tab|clock))\b/i;
+const tabCh = (f, ch, start = "from the start") => { if (!ch) return start; const i = chIdx(f, ch); return i < 0 ? "from a deleted chapter" : "from chapter " + (i + 1); };
+const tabFit = (list, max = TAB_CAP) => { let used = 0; const out = list.filter(l => used + l.length <= max && (used += l.length, true)); return { out, cut: list.length - out.length }; };
+const tabMiss = n => n ? `, except ${n} that did not fit` : "";
+function secretsAll(f) {
+  const one = t => String(t || "").trim().replace(/\s*\n\s*/g, " "), list = (f.secrets || []).filter(x => x.text.trim()), rows = list.map(x => {
+    const rd = x.rd || {}, t = one(x.text);
+    return "- " + t + (/[.!?]$/.test(t) ? "" : ".") + (secOwner(x) ? ` ${kName(f, x.own)}'s secret.` : "") + (x.from ? ` True ${tabCh(f, x.from)}.` : "")
+      + (x.who.length ? ` Who knows: ${x.who.map(w => `${kName(f, w)} (${tabCh(f, w.ch)})`).join(", ")}.` : secUnset(x) ? " Who knows: not noted yet." : " Who knows: no one.")
+      + (x.bel || []).filter(belHas).map(b => ` ${kName(f, b)} ${b.kind === "wrong" ? "has it wrong" : b.kind === "sus" ? "suspects it" : "stops suspecting or getting it wrong"} (${tabCh(f, b.ch)})${one(b.text) ? ": " + one(b.text).replace(/[.]+$/, "") : ""}.`).join("")
+      + (rd.hid ? " The reader: kept hidden, no reveal planned yet." : rd.ch ? ` The reader finds out: ${tabCh(f, rd.ch).replace("from ", "in ")}.` : rd.ch === "" ? " The reader knows from the start." : " When the reader finds out: not set.")
+      + ((x.clues || []).filter(k => one(k.text)).length ? " Clues: " + x.clues.filter(k => one(k.text)).map(k => `${one(k.text).replace(/[.]+$/, "")} (${tabCh(f, k.ch, "chapter not set").replace("from ", "")})`).join("; ") + "." : "");
+  }), { out, cut } = tabFit(rows);
+  return { items: list.filter((x, i) => out.includes(rows[i])).map(x => one(x.text)), idle: [], cut, bare: [], text: out.length ? `SECRETS (this is the author's whole Secrets tab${tabMiss(cut)}, including what is planned for later chapters. It is here to discuss with the author.)\n` + out.join("\n") : "SECRETS: the author's Secrets tab is empty." };
+}
+function statusAll(f) {
+  const names = new Set(), rows = f.chapters.map((c, i) => ({ c, i, st: (c.state || []).filter(w => w.gone || stText(w)) })).filter(x => x.st.length).map(({ c, i, st }) => { st.forEach(w => names.add(kName(f, w))); return `At the end of chapter ${i + 1} (${c.title})${stStale(c) ? ", may be out of date because the chapter changed since" : ""}:\n` + st.map(w => `- ${kName(f, w)}: ${stText(w) || "no longer tracked."}`).join("\n"); });
+  const { out, cut } = tabFit(rows.slice().reverse()); out.reverse();   // when it is too long, the latest chapters stay
+  return { names: [...names], cut: 0, stale: 0, text: out.length ? `WHERE EVERYONE IS (this is the author's whole Status tab${cut ? `, except the ${cut} earliest chapters, which did not fit` : ""}. Each part is how things stood when that chapter ended; a later part replaces an earlier one for the same character.)\n` + out.join("\n") : "WHERE EVERYONE IS: the author's Status tab is empty." };
+}
+function outlineAll(f) {
+  const none = { text: "", items: [], cut: 0 };
+  if (f.outlineOff) return { ...none, text: "STORY OUTLINE: the author has turned off \"Let the AI see the outline\" in the Story tab, so it is not included. If they ask about it, tell them that." };
+  const list = (f.outline || []).filter(o => o.text.trim()), row = o => { const d = o.done ? outCh(o) : ""; return `- ${o.text.trim().replace(/\s*\n\s*/g, " ")} (${o.kind === "beat" ? (o.ch ? "planned " + tabCh(f, o.ch).replace("from ", "for ") : "not placed yet") : "open " + tabCh(f, o.ch)}${o.done ? `; ${o.kind === "beat" ? "written" : "resolved"}${d ? " " + tabCh(f, d).replace("from ", "in ") : ""}` : ""})`; };
+  if (!list.length) return { ...none, text: "STORY OUTLINE: empty. No planned beats or open threads are noted." };
+  const ord = [...list.filter(o => !o.done), ...list.filter(o => o.done)], { out, cut } = tabFit(ord.map(row)), kept = ord.filter(o => out.includes(row(o)));   // finished ones go first when it is too long
+  const part = (h, k) => { const a = kept.filter(o => o.kind === k); return a.length ? h + "\n" + a.map(row).join("\n") : ""; };
+  return { items: kept.map(o => o.text.trim()), cut, text: [`STORY OUTLINE (this is the author's whole outline from the Story tab${tabMiss(cut)}, including finished items and plans for later. It is here to discuss with the author.)`, part("PLANNED BEATS:", "beat"), part("PLOT THREADS:", "thread")].filter(Boolean).join("\n") };
+}
+function clockAll(f) {
+  const t = f.chapters.some(c => c.clk) ? clockLines(f, 1e9) : "";
+  return t ? "STORY CLOCK (this is the author's whole story clock from the Story tab. Day numbers are counted by the app.)\n" + t : "STORY CLOCK: not set for any chapter yet.";
+}
+// Chat only: the author asked about the Bonds tab, so send all of it, every pair and every step, with the chapter each step starts in.
+const BD_ASK = /\b(bonds?|relationships?)\b/i, BD_ALL = TAB_CAP;
+function bondsAll(f) {
+  const names = [], lines = []; let used = 0, cut = 0;
+  (f.bonds || []).forEach(x => {
+    const st = x.steps.filter(bdHas).map(s => ({ s, i: s.ch ? chIdx(f, s.ch) : -1 })).sort((a, b) => a.i - b.i); if (!st.length) return;
+    const line = `- ${bdName(f, x)}. ` + st.map(({ s, i }) => `${!s.ch ? "From the start" : i < 0 ? "From a deleted chapter" : "From chapter " + (i + 1)}: ${bdText(s)}`).join(" ");
+    if (used + line.length > BD_ALL) { cut++; return; } used += line.length; lines.push(line); names.push(bdName(f, x));
+  });
+  return { names, cut, text: lines.length ? `HOW THEY SEE EACH OTHER (this is the author's whole Bonds tab${cut ? `, except ${cut} that did not fit` : ""}. Each line is one direction: how the first character sees the second, and from which chapter. Later chapters' steps are the author's plans. Feelings are private: the other character does not know them.)\n` + lines.join("\n") : "HOW THEY SEE EACH OTHER: the author's Bonds tab is empty." };
 }
 function bondsBlock(f, idx, inText, pov, omni) {
   const names = [], lines = []; let used = 0, cut = 0; const inS = w => inText(kEnt(f, w) || { name: w.name, type: "character" }), pk = pov ? stKey(f, pov) : "";
@@ -7145,7 +7239,7 @@ async function mergeFics(d, sm) {
   const plans = await mergeDialog(d.fics); if (!plans || !plans.length) return;
   if (ctrl || chatCtrl || fixCtrl) return setStatus("Wait for the current AI job to finish, then import again.");
   await loadAllSnaps();
-  const r = applyFics(plans, sm); save(true); tab = "chapters"; render();
+  const r = applyFics(plans, sm); tab = "chapters"; render(); await save(true); if (saveErr || conflict) return;
   setStatus([r.added ? `Added ${r.added} fic${r.added === 1 ? "" : "s"}` : "", r.updated ? `updated ${r.updated}` : ""].filter(Boolean).join(", ").replace(/^u/, "U") + ".", "info", { label: "Undo", fn: () => { r.undo(); save(true); render(); } });
 }
 
