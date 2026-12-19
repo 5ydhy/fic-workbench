@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ep9Xy2Q+ldvNPUItAZQ8Jokue69TSVapS04VLyje+DI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MFW3COb6mxmt2z1VKkAxTFgo7utCKERswp0dNBMOEXk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -6203,7 +6203,7 @@ function secretsBlock(f, idx, inText, omni) {
     const own = secOwner(x) ? kName(f, x.own) : "", told = new Set(by.knows.concat(by.learns).map(nkey)), not = chars.map(e => e.name).filter(n => !told.has(nkey(n)));
     const line = "- " + t + (/[.!?]$/.test(t) ? "" : ".") + (own ? ` This is ${own}'s secret.` : "") + (by.knows.length ? ` Knows: ${by.knows.join(", ")}.` : by.learns.length ? "" : secUnset(x) ? " The author has not noted who knows. Show no one knowing it, but do not write whoever it is about as unaware of it." : ` No character knows${own ? `, not even ${own}` : ""}.`)
       + (by.learns.length ? ` Finds out during this chapter: ${by.learns.join(", ")} (they do not know until the moment it happens in the text).` : "")
-      + (by.knows.length || by.learns.length ? " No one else knows" + (not.length ? ", including " + not.join(", ") : "") + "." : "") + bel.map(r => " " + belLine(r)).join("") + readerLine(rd);
+      + (by.knows.length || by.learns.length ? " No one else knows" + (not.length ? ", including " + not.join(", ") : "") + "." : "") + bel.map(r => " " + belLine(r) + (by.learns.some(n => nkey(n) === nkey(r.name)) ? ` ${r.name} ${r.now.kind === "wrong" ? "keeps believing this" : "only suspects"} until the moment they find out the truth in this chapter.` : "")).join("") + readerLine(rd);
     if (used + line.length > SEC_CAP) { cut++; return; }
     if (rd) anyRd = true; if (bel.some(r => r.now && r.now.kind === "sus")) anySus = true; if (rd && rd.st === "learns" && noSetup(f, x)) bare.push(t);
     used += line.length; lines.push(line); items.push(t);
