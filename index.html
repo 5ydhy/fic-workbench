@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KYZhwrcDCLNOQvfySIY3/zxXO9znj37HSekf/Kxkr9Q='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OVJMGYWUtMkuzOWukwMCYVUVOQ1jT6n+GLtfXV2SXwA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -337,7 +337,7 @@ const DEFAULT_MODELS = [
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-fable-5.2",
   "google/gemini-4-argon",
-  "google/gemini-helium",
+  "google/gemini-4-helium",
   "moonshotai/kimi-k3.1-pro",
   "z-ai/glm-5.3",
   "z-ai/glm-5.3-flash",
@@ -378,6 +378,23 @@ function defaultTempFor(model, mode = "gen") {
 const clampModelTemp = (model, temp) => /^anthropic\//i.test(canonModel(model)) ? Math.min(1, temp) : temp;
 
 const DEFAULT_STYLE = `[STYLE]
+Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
+
+Voice: every character sounds like themselves in canon: their words, rhythm, humour and habits. Keep names, nicknames and honorifics as the story already uses them.
+
+Be concrete. Name the object, the gesture, the sound. One exact detail beats three general ones.
+
+Emotion: show most of it through action, choices and dialogue. People deflect, change the subject, answer a different question, go quiet. The viewpoint character may name a feeling now and then in their own words, but never explain what a gesture meant.
+
+Dialogue: tags are mostly "said" or "asked", or an action beat. People interrupt and trail off. Use an em dash only for speech that is cut off, and an ellipsis for trailing off.
+
+Rhythm: vary sentence length. Keep paragraphs short, with a new paragraph for each speaker. Let humour land where the characters are funny.
+
+Endings: when the beat is done, stop on the last action or line of dialogue. No summary, no moral, no reflective closing line.
+
+Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding), "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`;
+// The previous default: a prompt still word for word this one gets the new default.
+const OLD_STYLES = [`[STYLE]
 Close third person, past tense, tight on the POV character. Stay inside what they notice, want, and misread. Don't report what they can't know.
 
 Be concrete. Name the object, the gesture, the sound. One exact detail beats three general ones.
@@ -390,9 +407,9 @@ Vary sentence length. Pace with periods and commas. No em dashes; make two sente
 
 When the beat is done, stop on the last action or line of dialogue. No summary, no moral, no reflective closing line.
 
-Avoid: stock body reactions (breath hitching, shivers, hammering hearts), "not just X, but Y" constructions, and phrases like "a testament to".`;
+Avoid: stock body reactions (breath hitching, shivers, hammering hearts), "not just X, but Y" constructions, and phrases like "a testament to".`];
 const LEGACY_STYLE_HEAD = "[STYLE DIRECTIVE: GROUNDED LITERARY REALISM]";
-const STYLE_VER = 2;
+const STYLE_VER = 3;
 
 const FONTS = {
   serif: ["Literary Serif", "Georgia,'Iowan Old Style',serif"],
@@ -530,7 +547,9 @@ function migrateSettings(st) {
     st.models = (cleaned.length ? cleaned : DEFAULT_MODELS).join("\n");
   }
   if (st.styleV !== STYLE_VER) {
-    if (!String(st.style || "").trim() || String(st.style).trim().startsWith(LEGACY_STYLE_HEAD)) st.style = DEFAULT_STYLE;
+    const stale = t => !String(t || "").trim() || String(t).trim().startsWith(LEGACY_STYLE_HEAD) || OLD_STYLES.some(o => o.trim() === String(t).trim());
+    if (stale(st.style)) st.style = DEFAULT_STYLE;
+    if (Array.isArray(st.prompts)) st.prompts.forEach(p => { if (p && typeof p.text === "string" && p.text.trim() && OLD_STYLES.some(o => o.trim() === p.text.trim())) p.text = DEFAULT_STYLE; });
     st.styleV = STYLE_VER;
   }
   // Several style prompts, one in use. An older save with a single style becomes "Prompt 1" (fixed id, so two tabs migrating at once agree).
