@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DC0rYxJbhv3vtbcM4hRIypp+aem1JAKC6tRgLv6I7fM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KYZhwrcDCLNOQvfySIY3/zxXO9znj37HSekf/Kxkr9Q='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -1520,14 +1520,137 @@ function entRow(f, en, m, tag, check, showType) {
   const b = document.createElement("button"); b.type = "button"; b.className = "brow";
   const ci = curCh(f), at = ci ? f.chapters.indexOf(ci) : 0; let pv = entText(f, en, at).replace(/\s+/g, " ").trim();
   if (!pv) { const v = (en.vers || []).filter(x => x.text.trim() && chIdx(f, x.ch) > at).sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch))[0]; if (v) pv = `From ch. ${chIdx(f, v.ch) + 1}: ` + v.text.replace(/\s+/g, " ").trim(); }
-  b.innerHTML = `<span class="bmain"><span class="bn">${esc(en.name || "Untitled")}</span><span class="bp">${esc(pv || "No text yet")}</span></span><span class="bside">${(t => t && `<span class="bt">${esc(t)}</span>`)([showType && en.type, en.vers && en.vers.length && (en.vers.length + 1) + " versions"].filter(Boolean).join(" \u00b7 "))}${tag ? `<span class="bt ${tag === "over limit" || tag === "shortened" ? "warn" : tag === "later" ? "" : "on"}">${tag}</span>` : ""}${check ? '<span class="bt warn">check</span>' : ""}</span>`;
+  b.innerHTML = `<span class="bmain"><span class="bn">${esc(en.name || "Untitled")}</span><span class="bp">${esc(pv || "No text yet")}</span></span><span class="bside">${(l => l && l.st !== "alive" ? `<span class="bt warn">${({ dead: "dead", unborn: "not born", fakedead: "thought dead", fakealive: "dead" })[l.st]}</span>` : "")(en.type === "character" && (en.lb || en.lv) ? lifeAt(f, en, at).now : null)}${en.type === "character" && en.pro ? `<span class="bt" style="text-transform:none;letter-spacing:0">${esc(en.pro)}</span>` : ""}${(t => t && `<span class="bt">${esc(t)}</span>`)([showType && en.type, en.vers && en.vers.length && (en.vers.length + 1) + " versions"].filter(Boolean).join(" \u00b7 "))}${tag ? `<span class="bt ${tag === "over limit" || tag === "shortened" ? "warn" : tag === "later" ? "" : "on"}">${tag}</span>` : ""}${check ? '<span class="bt warn">check</span>' : ""}</span>`;
   b.onclick = () => { bibleOpen = en.id; drawEnts(f, m); const ed = $("ents").querySelector(".item"); if (ed) ed.scrollIntoView({ block: "nearest" }); };
   return b;
+}
+// One set of pronoun fields: the menu (with Other…), gender, and what anyone not told still uses. o is the entry itself or one of its changes.
+function proFields(o, lead) {
+  const own = o.pro && !PRO_SET.includes(o.pro);
+  return `<div class="row" style="margin:6px 0 0;flex-wrap:nowrap"><select data-pf="pro" class="grow" style="min-width:0" aria-label="${lead}pronouns"><option value="">Pronouns: not set</option>${PRO_SET.map(p => `<option ${p === o.pro ? "selected" : ""}>${p}</option>`).join("")}<option value="__own__" ${own ? "selected" : ""}>Other\u2026</option></select><input data-pf="gen" class="grow" style="min-width:0" maxlength="60" autocomplete="off" placeholder="Gender (optional)" aria-label="${lead}gender" value="${esc(o.gen || "")}"></div>
+    <input data-pf="own" maxlength="60" autocomplete="off" placeholder="Pronouns, e.g. xe/xem/xyr" aria-label="${lead}other pronouns" value="${esc(own ? o.pro : "")}" style="margin-top:6px" ${own ? "" : "hidden"}>`;
+}
+function proWire(box, o, done) {
+  const q = k => box.querySelector(`[data-pf="${k}"]`), set = (k, v) => { v = String(v || "").trim(); if (v) o[k] = v; else delete o[k]; save(); if (done) done(); };
+  if (q("pro")) { q("pro").onchange = e => { const v = e.target.value; q("own").hidden = v !== "__own__"; if (v === "__own__") { set("pro", q("own").value); q("own").focus(); } else set("pro", v); };
+    q("own").oninput = e => set("pro", e.target.value); q("gen").oninput = e => set("gen", e.target.value); }
+  box.querySelectorAll("[data-pf=opro],[data-pf=oname]").forEach(i => { i.oninput = e => set(i.dataset.pf, e.target.value); });
+}
+const hidFields = (o, lead) => `<div class="row" style="margin:6px 0 0;flex-wrap:nowrap"><input data-pf="opro" class="grow" style="min-width:0" maxlength="60" autocomplete="off" placeholder="Others still use" aria-label="${lead}pronouns anyone not told still uses" value="${esc(o.opro || "")}"><input data-pf="oname" class="grow" style="min-width:0" maxlength="60" autocomplete="off" placeholder="Old name" aria-label="${lead}name anyone not told still uses" value="${esc(o.oname || "")}"></div>`;
+// An "… over time" box for one kind of trait: the starting values, then each change from a chapter on.
+function drawTrait(f, en, kind, box, redo) {
+  const T = TRAITS[kind], cc = curCh(f), get = () => { en.tr = en.tr || {}; return en.tr[kind] || (en.tr[kind] = { b: {} }); }, t0 = (en.tr && en.tr[kind]) || { b: {} };
+  const tidy = () => { const t = en.tr && en.tr[kind]; if (t && !trHas(t.b) && !(t.v && t.v.length)) { delete en.tr[kind]; if (!Object.keys(en.tr).length) delete en.tr; } };
+  const fields = (o, lead) => T.f.map(([k, lab, ph, ty, opts]) => ty === "c" ? `<label style="display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:13px"><input type="checkbox" data-tf="${k}" ${o[k] === false ? "" : "checked"} style="width:auto"><span>${lab}</span></label>`
+    : ty === "s" ? `<select data-tf="${k}" style="margin-top:6px" aria-label="${lead}how sure">${opts.map(([v, l]) => `<option value="${v}" ${(o[k] || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`
+    : `<label style="margin:6px 0 0;font-size:13px">${lab}</label>${ty === "t" ? `<input data-tf="${k}" maxlength="300" autocomplete="off" aria-label="${lead}${lab}" placeholder="${ph}" value="${esc(o[k] || "")}" style="margin-top:2px">` : `<textarea data-tf="${k}" rows="1" maxlength="300" style="min-height:44px;margin-top:2px" aria-label="${lead}${lab}" placeholder="${ph}">${esc(o[k] || "")}</textarea>`}`).join("");
+  const wire = (el, pick) => el.querySelectorAll("[data-tf]").forEach(i => { const go = () => { const o = pick(), k = i.dataset.tf; if (i.type === "checkbox") { if (i.checked) delete o[k]; else o[k] = false; } else { const v = i.value.trim(); if (v) o[k] = v; else delete o[k]; } tidy(); save(); };
+    if (i.tagName === "SELECT" || i.type === "checkbox") i.onchange = go; else { i.oninput = go; if (i.tagName === "TEXTAREA") requestAnimationFrame(() => autoFit(i)); } });
+  const list = (t0.v || []).slice().sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch));
+  box.innerHTML = `<div class="mute" style="font-size:13px;margin:4px 0 0">${T.help}</div><div data-t0 style="margin-top:6px"><span class="mute" style="font-size:13px">From the start</span>${fields(t0.b, "From the start: ")}</div><div data-tl2></div><div class="row" style="margin:8px 0 0"><button class="g" type="button" data-tadd>Add a change</button>${list.length ? `<button class="g" type="button" data-tback>Back to the start</button>` : ""}</div>`;
+  wire(box.querySelector("[data-t0]"), () => get().b);
+  list.forEach(v => {
+    const el = document.createElement("div"), i = chIdx(f, v.ch); el.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0 0";
+    el.innerHTML = `<div class="row" style="margin:0;flex-wrap:nowrap"><span class="mute">From</span><select data-tc class="grow" style="min-width:0" aria-label="This change starts at">${chOpts(f, v.ch)}</select><button class="g ib" type="button" data-tx aria-label="Remove this change">${svg("close")}</button></div>${fields(v, "Change: ")}
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:13px"><input type="checkbox" data-to ${v.only ? "checked" : ""} style="width:auto"><span>Only this chapter, then back to before</span></label>${i > -1 && isBack(f, i) ? `<div class="mute" style="font-size:13px;margin-top:4px">This chapter is a flashback, so the change only holds inside it.</div>` : ""}`;
+    wire(el, () => v);
+    el.querySelector("[data-to]").onchange = e => { if (e.target.checked) v.only = true; else delete v.only; save(); };
+    el.querySelector("[data-tc]").onchange = e => { const ch = e.target.value; if (get().v.some(y => y !== v && y.ch === ch)) { e.target.value = v.ch; return setStatus("That chapter already has a change. Edit that one instead.", "info"); } v.ch = ch; save(); redo(); };
+    el.querySelector("[data-tx]").onclick = () => { const t = get(), was = t.v; t.v = was.filter(y => y !== v); if (!t.v.length) delete t.v; tidy(); save(); redo(); setStatus("Removed that change.", "info", { label: "Undo", fn: () => { get().v = was; save(); if (tab === "bible") render(); } }); };
+    box.querySelector("[data-tl2]").appendChild(el);
+  });
+  const add = copy => {
+    if (!f.chapters.length) return setStatus("Add a chapter first.", "info");
+    const t = get(), used = new Set((t.v || []).map(v => v.ch)); let i = cc ? f.chapters.indexOf(cc) : 0; while (i < f.chapters.length && used.has(f.chapters[i].id)) i++;
+    if (i >= f.chapters.length) return setStatus("Every chapter from here on already has a change.", "info");
+    const now = trAt(f, en, kind, i), src = copy || now.here || now.was || {}, o = trOf(src, kind);
+    if (kind === "age" && /^\d+(?:\.\d+)?$/.test(String(src.age || "")) && src.grow !== false) o.age = String(ageNow(f, { ...src }, i)).replace(/^about /, "");   // carry the grown age into the change
+    t.v = (t.v || []).concat([{ id: uid(), ch: f.chapters[i].id, ...o }]); save(); redo();
+  };
+  box.querySelector("[data-tadd]").onclick = () => add(null);
+  const bk = box.querySelector("[data-tback]"); if (bk) bk.onclick = () => add({ ...t0.b, ch: "" });
+}
+// The "Looks over time" box: how they look and dress from the start, then each change from a chapter on.
+function drawLooks(f, en, box, redo) {
+  const cc = curCh(f), list = (en.lkv || []).slice().sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch)), ta = (o, k, lab, ph) => `<label style="margin:6px 0 0;font-size:13px">${k === "look" ? "Looks" : "Wears"}</label><textarea data-lkf="${k}" rows="1" style="min-height:44px;margin-top:2px" maxlength="600" aria-label="${lab}" placeholder="${ph}">${esc(o[k] || "")}</textarea>`;
+  const wire = (el, o) => el.querySelectorAll("[data-lkf]").forEach(t => { t.oninput = () => { const v = t.value.trim(); if (v) o[t.dataset.lkf] = v; else delete o[t.dataset.lkf]; save(); }; requestAnimationFrame(() => autoFit(t)); });
+  box.innerHTML = `<div class="mute" style="font-size:13px;margin:4px 0 0">Sent with the entry, and right where the entry text says something else. Add a change for a new outfit, a lost arm or a new eye colour. Tick \u201cOnly this chapter\u201d for one that wears off.</div><div data-k0 style="margin-top:6px"><span class="mute" style="font-size:13px">From the start</span>${ta(en, "look", "Looks from the start", "Looks: hair, eyes, build, scars, e.g. silver eyes, black hair with red tips")}${ta(en, "wear", "Wears from the start", "Wears: e.g. black dress, red hooded cloak")}</div><div data-kl></div><div class="row" style="margin:8px 0 0"><button class="g" type="button" data-kadd>Add a change</button></div>`;
+  wire(box.querySelector("[data-k0]"), en);
+  list.forEach(v => {
+    const el = document.createElement("div"), i = chIdx(f, v.ch); el.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0 0";
+    el.innerHTML = `<div class="row" style="margin:0;flex-wrap:nowrap"><span class="mute">From</span><select data-kc class="grow" style="min-width:0" aria-label="This change starts at">${chOpts(f, v.ch)}</select><button class="g ib" type="button" data-kx aria-label="Remove this change">${svg("close")}</button></div>${ta(v, "look", "Looks from this chapter", "Looks")}${ta(v, "wear", "Wears from this chapter", "Wears")}
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:13px"><input type="checkbox" data-ko ${v.only ? "checked" : ""} style="width:auto"><span>Only this chapter, then back to before</span></label>${i > -1 && isBack(f, i) ? `<div class="mute" style="font-size:13px;margin-top:4px">This chapter is a flashback, so the change only holds inside it.</div>` : ""}`;
+    wire(el, v);
+    el.querySelector("[data-ko]").onchange = e => { if (e.target.checked) v.only = true; else delete v.only; save(); };
+    el.querySelector("[data-kc]").onchange = e => { const ch = e.target.value; if ((en.lkv || []).some(y => y !== v && y.ch === ch)) { e.target.value = v.ch; return setStatus("That chapter already has a change. Edit that one instead.", "info"); } v.ch = ch; save(); redo(); };
+    el.querySelector("[data-kx]").onclick = () => { const was = en.lkv; en.lkv = was.filter(y => y !== v); if (!en.lkv.length) delete en.lkv; save(); redo(); setStatus("Removed that change.", "info", { label: "Undo", fn: () => { en.lkv = was; save(); if (tab === "bible") render(); } }); };
+    box.querySelector("[data-kl]").appendChild(el);
+  });
+  box.querySelector("[data-kadd]").onclick = () => {
+    if (!f.chapters.length) return setStatus("Add a chapter first.", "info");
+    const used = new Set((en.lkv || []).map(v => v.ch)); let i = cc ? f.chapters.indexOf(cc) : 0; while (i < f.chapters.length && used.has(f.chapters[i].id)) i++;
+    if (i >= f.chapters.length) return setStatus("Every chapter from here on already has a change.", "info");
+    const now = lookAt(f, en, i), b = now.here || now.was || {}; en.lkv = (en.lkv || []).concat([{ id: uid(), ch: f.chapters[i].id, ...(b.look ? { look: b.look } : {}), ...(b.wear ? { wear: b.wear } : {}) }]); save(); redo();
+  };
+}
+// The "Life and death" box: how the story finds them, then each change from a chapter on.
+function drawLife(f, en, box, redo) {
+  const cc = curCh(f), list = (en.lv || []).slice().sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch)), sel = (v, opts, lab) => `<select data-ls class="grow" style="min-width:0" aria-label="${lab}">${opts.map(([k, t]) => `<option value="${k}" ${k === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  box.innerHTML = `<div class="mute" style="font-size:13px;margin:4px 0 0">The AI never writes a dead character as present, or one not born yet. They can still be remembered, mourned or shown in a flashback. For someone brought back, add a change to Alive, and tick \u201cOnly this chapter\u201d if it doesn\u2019t last. For someone mistaken for dead, choose \u201cAlive, but believed dead\u201d, then add a secret saying who knows, who suspects and who has it wrong.</div>
+    <div data-l0 style="margin-top:6px"><span class="mute" style="font-size:13px">As the story begins</span><div class="row" style="margin:6px 0 0;flex-wrap:nowrap">${sel(en.lb || "alive", [["alive", "Alive"], ["dead", "Already dead"], ["unborn", "Not born yet"], ["fakedead", "Alive, but believed dead"], ["fakealive", "Dead, but believed alive"]], "As the story begins")}</div><input data-ln maxlength="200" autocomplete="off" placeholder="Note, e.g. appears as a ghost to Ruby" aria-label="Note on how the story begins" value="${esc(en.ln || "")}" style="margin-top:6px"></div><div data-ll></div><div class="row" style="margin:8px 0 0"><button class="g" type="button" data-ladd>Add a change</button></div>`;
+  const b0 = box.querySelector("[data-l0]");
+  b0.querySelector("[data-ls]").onchange = e => { if (e.target.value === "alive") delete en.lb; else en.lb = e.target.value; save(); redo(); };
+  b0.querySelector("[data-ln]").oninput = e => { const v = e.target.value.trim(); if (v) en.ln = v; else delete en.ln; save(); };
+  list.forEach(v => {
+    const el = document.createElement("div"), i = chIdx(f, v.ch); el.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0 0";
+    el.innerHTML = `<div class="row" style="margin:0;flex-wrap:nowrap"><span class="mute">From</span><select data-lc class="grow" style="min-width:0" aria-label="This change starts at">${chOpts(f, v.ch)}</select><button class="g ib" type="button" data-lx aria-label="Remove this change">${svg("close")}</button></div>
+      <div class="row" style="margin:6px 0 0;flex-wrap:nowrap">${sel(v.st, [["dead", "Dies"], ["alive", "Alive (born, brought back, or the truth comes out)"], ["unborn", "Not born yet"], ["fakedead", "Alive, but believed dead"], ["fakealive", "Dead, but believed alive"]], "What happens")}</div>
+      <input data-ln maxlength="200" autocomplete="off" placeholder="Note, e.g. killed by Cinder, or raised as a ghoul" aria-label="Note on this change" value="${esc(v.note || "")}" style="margin-top:6px">
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:13px"><input type="checkbox" data-lo ${v.only ? "checked" : ""} style="width:auto"><span>Only this chapter, then back to before</span></label>${i > -1 && isBack(f, i) ? `<div class="mute" style="font-size:13px;margin-top:4px">This chapter is a flashback, so the change only holds inside it.</div>` : ""}`;
+    el.querySelector("[data-ls]").onchange = e => { v.st = e.target.value; save(); };
+    el.querySelector("[data-ln]").oninput = e => { const t = e.target.value.trim(); if (t) v.note = t; else delete v.note; save(); };
+    el.querySelector("[data-lo]").onchange = e => { if (e.target.checked) v.only = true; else delete v.only; save(); };
+    el.querySelector("[data-lc]").onchange = e => { const ch = e.target.value; if ((en.lv || []).some(y => y !== v && y.ch === ch)) { e.target.value = v.ch; return setStatus("That chapter already has a change. Edit that one instead.", "info"); } v.ch = ch; save(); redo(); };
+    el.querySelector("[data-lx]").onclick = () => { const was = en.lv; en.lv = was.filter(y => y !== v); if (!en.lv.length) delete en.lv; save(); redo(); setStatus("Removed that change.", "info", { label: "Undo", fn: () => { en.lv = was; save(); if (tab === "bible") render(); } }); };
+    box.querySelector("[data-ll]").appendChild(el);
+  });
+  box.querySelector("[data-ladd]").onclick = () => {
+    if (!f.chapters.length) return setStatus("Add a chapter first.", "info");
+    const used = new Set((en.lv || []).map(v => v.ch)); let i = cc ? f.chapters.indexOf(cc) : 0; while (i < f.chapters.length && used.has(f.chapters[i].id)) i++;
+    if (i >= f.chapters.length) return setStatus("Every chapter from here on already has a change.", "info");
+    const now = lifeAt(f, en, i).now; en.lv = (en.lv || []).concat([{ id: uid(), ch: f.chapters[i].id, st: now && now.st !== "alive" ? "alive" : "dead" }]); save(); redo();
+  };
+}
+// The "Pronouns over time" box: who still uses the old pronouns from the start, then each change from a chapter on.
+function drawProTime(f, en, box, redo) {
+  const cc = curCh(f), list = (en.pv || []).slice().sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch));
+  box.innerHTML = `<div class="mute" style="font-size:13px;margin:4px 0 0">For a character who is closeted, or still working out who they are. The narration always uses their own pronouns and name. Anyone who hasn\u2019t been told uses what you put under \u201cOthers still use\u201d. To choose who has been told, add a secret about it.</div><div data-p0 style="margin-top:6px"><span class="mute" style="font-size:13px">From the start</span>${hidFields(en, "From the start: ")}</div><div data-pl></div><div class="row" style="margin:8px 0 0"><button class="g" type="button" data-padd>Add a change</button></div>`;
+  proWire(box.querySelector("[data-p0]"), en);
+  list.forEach(v => {
+    const el = document.createElement("div"), i = chIdx(f, v.ch), lead = "Change from chapter " + (i + 1) + ": "; el.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0 0";
+    el.innerHTML = `<div class="row" style="margin:0;flex-wrap:nowrap"><span class="mute">From</span><select data-pc class="grow" style="min-width:0" aria-label="This change starts at">${chOpts(f, v.ch)}</select><button class="g ib" type="button" data-px aria-label="Remove this change">${svg("close")}</button></div>${i > -1 && isBack(f, i) ? `<div class="mute" style="font-size:13px;margin-top:4px">This chapter is a flashback, so the change only holds inside it.</div>` : ""}${proFields(v, lead)}${hidFields(v, lead)}`;
+    proWire(el, v);
+    el.querySelector("[data-pc]").onchange = e => { const ch = e.target.value; if ((en.pv || []).some(y => y !== v && y.ch === ch)) { e.target.value = v.ch; return setStatus("That chapter already has a change. Edit that one instead.", "info"); } v.ch = ch; save(); redo(); };
+    el.querySelector("[data-px]").onclick = () => { const was = en.pv; en.pv = was.filter(y => y !== v); if (!en.pv.length) delete en.pv; save(); redo(); setStatus("Removed that change.", "info", { label: "Undo", fn: () => { en.pv = was; save(); if (tab === "bible") render(); } }); };
+    box.querySelector("[data-pl]").appendChild(el);
+  });
+  box.querySelector("[data-padd]").onclick = () => {
+    if (!f.chapters.length) return setStatus("Add a chapter first.", "info");
+    const used = new Set((en.pv || []).map(v => v.ch)); let i = cc ? f.chapters.indexOf(cc) : 0; while (i < f.chapters.length && used.has(f.chapters[i].id)) i++;
+    if (i >= f.chapters.length) return setStatus("Every chapter from here on already has a change.", "info");
+    const now = proAt(f, en, i), base = now.here || now.was || {}; en.pv = (en.pv || []).concat([{ id: uid(), ch: f.chapters[i].id, ...base }]); save(); redo();
+  };
 }
 function entEditor(f, en, m) {
   const d = document.createElement("div"); d.className = "item";
   d.innerHTML = `<input class="nm" placeholder="Name (e.g. Ruby Rose)" value="${esc(en.name)}" aria-label="Entry name" style="font-weight:600">
     <div class="row" style="margin:8px 0 0"><select class="ty grow" aria-label="Entry type">${TYPES.map(t => `<option ${t === en.type ? "selected" : ""}>${t}</option>`).join("")}</select><button class="g tgl" type="button" data-a="pin" aria-pressed="${!!en.pin}" title="Send this entry with every request">Always send</button></div>
+    <div class="row prow" style="margin:8px 0 0;flex-wrap:nowrap" ${en.type === "character" ? "" : "hidden"}><select class="pr grow" style="min-width:0" aria-label="Pronouns"><option value="">Pronouns: not set</option>${PRO_SET.map(p => `<option ${p === en.pro ? "selected" : ""}>${p}</option>`).join("")}<option value="__own__" ${en.pro && !PRO_SET.includes(en.pro) ? "selected" : ""}>Other\u2026</option></select><input class="gn grow" style="min-width:0" maxlength="60" autocomplete="off" placeholder="Gender (optional)" aria-label="Gender" value="${esc(en.gen || "")}"></div>
+    <input class="pro2" maxlength="60" autocomplete="off" placeholder="Pronouns, e.g. xe/xem/xyr" aria-label="Other pronouns" value="${esc(en.pro && !PRO_SET.includes(en.pro) ? en.pro : "")}" style="margin-top:8px" ${en.pro && !PRO_SET.includes(en.pro) && en.type === "character" ? "" : "hidden"}>
+    <details class="more prt" ${en.type === "character" ? "" : "hidden"} ${en.pv && en.pv.length || en.opro || en.oname ? "open" : ""}><summary>Pronouns over time${en.pv && en.pv.length ? ` (${en.pv.length} change${en.pv.length === 1 ? "" : "s"})` : ""}</summary><div data-pt></div></details>
+    <details class="more lft" ${en.type === "character" ? "" : "hidden"} ${en.lb || (en.lv && en.lv.length) ? "open" : ""}><summary>Life and death${en.lv && en.lv.length ? ` (${en.lv.length} change${en.lv.length === 1 ? "" : "s"})` : en.lb ? ` (${LIFE_L[en.lb].toLowerCase()})` : ""}</summary><div data-lf></div></details>
+    <details class="more lkt" ${en.type === "character" ? "" : "hidden"} ${lookHas(en) || (en.lkv && en.lkv.length) ? "open" : ""}><summary>Looks over time${en.lkv && en.lkv.length ? ` (${en.lkv.length} change${en.lkv.length === 1 ? "" : "s"})` : ""}</summary><div data-lk></div></details>
+    ${Object.entries(TRAITS).map(([k, T]) => `<details class="more trt" data-trk="${k}" ${en.type === "character" ? "" : "hidden"} ${en.tr && en.tr[k] ? "open" : ""}><summary>${T.title}${en.tr && en.tr[k] && en.tr[k].v && en.tr[k].v.length ? ` (${en.tr[k].v.length} change${en.tr[k].v.length === 1 ? "" : "s"})` : ""}</summary><div data-tr="${k}"></div></details>`).join("")}
     <input class="al" placeholder="Aliases, comma separated (Ruby, Red)" value="${esc(en.aliases)}" aria-label="Aliases" style="margin-top:8px"><div class="mute alh" style="font-size:13px;margin-top:4px" hidden></div>
     <textarea class="tx" rows="4" style="resize:none;max-height:60vh" placeholder="Looks, abilities, history, anything the AI must remember" aria-label="Entry text">${esc(en.text)}</textarea>
     <details class="more" data-vobox ${en.type === "character" ? "" : "hidden"}><summary>Voice: <span data-vs>${voCount(en)}</span></summary><div data-vo></div></details>
@@ -1536,11 +1659,19 @@ function entEditor(f, en, m) {
     <div class="row"><button class="b" type="button" data-a="done">Done</button><button class="g" type="button" data-a="lib">Save to library</button><button class="g" type="button" data-a="more" aria-expanded="false" aria-label="More actions" title="More actions">${svg("more")}</button><div class="xrow" hidden><button class="g d" type="button" data-a="del">Delete entry</button></div></div>`;
   const $q = sel => d.querySelector(sel);
   $q(".nm").oninput = e => { en.name = e.target.value; save(); };
-  $q(".ty").onchange = e => { en.type = e.target.value; $q("[data-vobox]").hidden = en.type !== "character"; save(); };
+  const proSync = () => { const ch = en.type === "character", own = $q(".pr").value === "__own__"; $q(".prow").hidden = !ch; $q(".pro2").hidden = !ch || !own; $q(".prt").hidden = !ch; $q(".lft").hidden = !ch; $q(".lkt").hidden = !ch; d.querySelectorAll(".trt").forEach(x => { x.hidden = !ch; }); };
+  Object.keys(TRAITS).forEach(k => drawTrait(f, en, k, $q(`[data-tr="${k}"]`), () => { const nd = entEditor(f, en, m); d.replaceWith(nd); const p = nd.querySelector(`[data-trk="${k}"]`); if (p) p.open = true; }));
+  drawLooks(f, en, $q("[data-lk]"), () => { const nd = entEditor(f, en, m); d.replaceWith(nd); const p = nd.querySelector(".lkt"); if (p) p.open = true; });
+  drawLife(f, en, $q("[data-lf]"), () => { const nd = entEditor(f, en, m); d.replaceWith(nd); const p = nd.querySelector(".lft"); if (p) p.open = true; });
+  drawProTime(f, en, $q("[data-pt]"), () => { const o = $q(".prt").open; const nd = entEditor(f, en, m); d.replaceWith(nd); const p = nd.querySelector(".prt"); if (p) p.open = o || true; });
+  $q(".ty").onchange = e => { en.type = e.target.value; $q("[data-vobox]").hidden = en.type !== "character"; proSync(); save(); };
+  $q(".pr").onchange = e => { const v = e.target.value; if (v === "__own__") { en.pro = $q(".pro2").value.trim(); if (!en.pro) delete en.pro; proSync(); $q(".pro2").focus(); } else { if (v) en.pro = v; else delete en.pro; proSync(); } save(); };
+  $q(".pro2").oninput = e => { const v = e.target.value.trim(); if (v) en.pro = v; else delete en.pro; save(); };
+  $q(".gn").oninput = e => { const v = e.target.value.trim(); if (v) en.gen = v; else delete en.gen; save(); };
   drawVoice(f, en, $q("[data-vo]")); $q("[data-vobox]").ontoggle = () => d.querySelectorAll("[data-vo] textarea").forEach(autoFit);
   const alHint = () => { const h = $q(".alh"); if (!h) return; const rel = en.type === "character" ? String(en.aliases || "").split(",").map(x => x.trim()).filter(x => x && REL.test(x)) : [], one = en.type === "character" && en.name && nameParts(en.name).ws.length === 1 && !(en.aliases || "").trim(), a = en.type === "character" ? sharedNames(f).filter(([, es]) => es.includes(en)).map(([t, es]) => `\u201c${t}\u201d is also ${es.filter(x => x !== en).map(x => x.name).join(" and ")}\u2019s`) : []; h.hidden = !a.length && !one && !rel.length; h.textContent = (rel.length ? (() => { const q = x => "\u201c" + x + "\u201d", own = rel.map(x => { const m = String(en.aliases).split(",").map(y => y.trim()).map(y => y.match(/^(.+?)['’]s\s+(.+)$/)).find(m => m && nkey(m[2]) === relWord(x)); return m && findChar(f, m[1]); }), by = [...new Set(own.filter(Boolean).map(e => e.name))], none = rel.filter((x, i) => !own[i]);
       const yes = rel.filter((x, i) => own[i]), one = a => a.length === 1, fn = en.name.split(/\s+/)[0];
-      return (yes.length ? `${yes.map(q).join(" and ")} ${one(yes) ? "means" : "mean"} someone else when another character says ${one(yes) ? "it" : "them"}, so ${one(yes) ? "it only counts" : "they only count"} in chapters told from ${by.join(" or ")}\u2019s point of view. ` : "")
+      return (yes.length ? `${yes.map(q).join(" and ")} ${one(yes) ? "means" : "mean"} someone else when another character says ${one(yes) ? "it" : "them"}, so ${one(yes) ? "it only counts" : "they only count"} when ${by.join(" or ")} ${by.length === 1 ? "says" : "say"} ${one(yes) ? "it" : "them"}, or in narration told from their point of view. ` : "")
         + (none.length ? `${none.map(q).join(" and ")} ${one(none) ? "means" : "mean"} someone else when another character says ${one(none) ? "it" : "them"}, so ${one(none) ? "it isn\u2019t" : "they aren\u2019t"} used to find ${fn}. Add whose ${one(none) ? "it is" : "they are"}, such as ${q("Ruby\u2019s " + relWord(none[0]))}, and ${one(none) ? "it counts" : "they count"} in that character\u2019s chapters. ` : ""); })() : "") + (a.length ? a.join(". ") + ". When it comes up, every one of them is sent to the AI, and scans never guess which one it means." : one ? `Only \u201c${en.name}\u201d is recognised. Add any other name they\u2019re called, such as a first name or surname, so matching and scans find them.` : ""); };
   $q(".al").oninput = e => { en.aliases = e.target.value; save(); alHint(); }; alHint();
   $q(".tx").oninput = e => { en.text = e.target.value; save(); };
@@ -2299,7 +2430,7 @@ async function scanDialog(f, c) {
     ${ck("view", st.bibView !== false, "Suggest how they see each other", "Trust, fights, crushes and nicknames, for each side.")}
     ${ck("out", st.bibOut !== false, "Suggest outline updates", "Finished beats and threads, and new ones.")}
     ${ck("clock", st.bibClock !== false, "Suggest when it happens", "Time since the last chapter, only if its story clock isn\u2019t set.")}
-    ${ck("stat", st.bibStat !== false, "Suggest where everyone is", "Location, injuries, Aura and weapons.")}`, box);
+    ${ck("stat", st.bibStat !== false, "Suggest where everyone is", "Location, injuries, Aura and weapons, and anyone who dies, is born or comes back.")}`, box);
   if (a !== "go") return;
   st.bibTime = box.time; st.bibSend = box.send; st.bibSec = box.sec; st.bibOut = box.out; st.bibStat = box.stat; st.bibView = box.view; st.bibClock = box.clock; save();
   const c2 = f.chapters.find(x => x.id === box.ch) || c;
@@ -2316,13 +2447,14 @@ function reviewBible(items, f, c, opt = {}) {
     if (it.out) return out.join("");
     if (it.status) return out.join("") + ST_F.map(([k, l, ph]) => `<label>${l}</label><input data-st-${k}="${i}" value="${esc(it.w[k])}" maxlength="400" autocomplete="off" aria-label="${l}: ${esc(it.name)}" placeholder="Nothing noted">`).join("");
     if (it.clock) return out.join("") + clkHtml(it.clk, ix < 1, `data-ckr="${i}"`);
+    if (it.life) return out.join("") + `<label>What happens in this chapter</label><select data-lst="${i}" aria-label="What happens: ${esc(it.name)}">${[["dead", "Dies"], ["alive", "Alive (born, brought back, or the truth comes out)"], ["fakedead", "Alive, but believed dead"], ["fakealive", "Dead, but believed alive"], ["unborn", "Not born yet"]].map(([k, t]) => `<option value="${k}" ${k === it.st ? "selected" : ""}>${t}</option>`).join("")}</select><label>Note</label><input data-lnt="${i}" maxlength="200" autocomplete="off" aria-label="Note: ${esc(it.name)}" value="${esc(it.note)}" placeholder="How"><label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:13px"><input type="checkbox" data-lon="${i}" ${it.only ? "checked" : ""} style="width:auto"><span>Only this chapter, then back to before</span></label>`;
     if (it.bond) return out.join("") + (it.ask ? `<label>Save as</label><select data-bmode="${i}" aria-label="Save as: ${esc(it.name)}"><option value="0" ${it.turn ? "" : "selected"}>Refine the current view</option><option value="1" ${it.turn ? "selected" : ""}>New turning point, from \u201c${esc(c.title)}\u201d on</option></select>` : "") + `<label>Short label</label><input data-bl="${i}" maxlength="40" autocomplete="off" aria-label="Short label: ${esc(it.name)}" placeholder="${esc(bdShort(it.w))}" value="${esc(it.w.lab || "")}">` + BD_F.map(([k, l, ph]) => `<label>${l}</label><textarea data-bd-${k}="${i}" rows="1" style="min-height:44px" maxlength="600" aria-label="${l}: ${esc(it.name)}" placeholder="${ph}">${esc(it.w[k])}</textarea>`).join("") + (it.later ? `<div class="mute" style="margin-top:4px">The later changes you set for this pair still take over in their chapters.</div>` : "");
     if (it.secret) {
       if (!(it.sx && it.sx.own)) out.push(`<label>Whose secret it is</label><input data-ow="${i}" value="${esc(it.own || "")}" placeholder="A name, or leave empty" autocomplete="off" aria-label="Whose secret it is">`);
       out.push(`<label>Finds out in this chapter</label><input data-ln="${i}" value="${esc(it.learned.join(", "))}" placeholder="Names, comma separated" autocomplete="off" aria-label="Who finds out in this chapter">`);
       if (it.moved.length) out.push(`<div class="mute" style="margin-top:4px">${esc(it.moved.join(", "))} ${it.moved.length === 1 ? "was" : "were"} set to find out later. This moves it to here.</div>`);
       out.push(`<label>Already knew</label><input data-kn="${i}" value="${esc(it.knew.join(", "))}" placeholder="Names, comma separated" autocomplete="off" aria-label="Who already knew">`);
-      out.push(`<label>Suspects it, from this chapter on</label><textarea data-bs="${i}" rows="1" style="min-height:44px" aria-label="Who suspects it" placeholder="One a line, e.g. Yang: saw the bow twitch">${esc(belLines(it.bel, "sus"))}</textarea><label>Believes something false, from this chapter on</label><textarea data-bw="${i}" rows="1" style="min-height:44px" aria-label="Who believes something false" placeholder="One a line, e.g. Weiss: Blake is only shy">${esc(belLines(it.bel, "wrong"))}</textarea>`);
+      out.push(`<label>Suspects it, from this chapter on</label><textarea data-bs="${i}" rows="1" style="min-height:44px" aria-label="Who suspects it" placeholder="One a line, e.g. Yang: saw the bow twitch">${esc(belLines(it.bel, "sus"))}</textarea><label>Believes something false, from this chapter on</label><textarea data-bw="${i}" rows="1" style="min-height:44px" aria-label="Who believes something false" placeholder="One a line, e.g. Weiss: Blake is only shy">${esc(belLines(it.bel, "wrong"))}</textarea><label>No longer sure, from this chapter on</label><textarea data-bn="${i}" rows="1" style="min-height:44px" aria-label="Who is no longer sure" placeholder="One a line, e.g. Qrow: the last lead went nowhere">${esc(belLines(it.bel, "none"))}</textarea>`);
       out.push(`<label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" data-rt="${i}" ${it.told ? "checked" : ""}><span>The reader finds out in this chapter</span></label>${it.toldLater ? `<div class="mute" style="margin-top:4px">You had the reader finding out later. Ticking this moves it to here.</div>` : ""}<label>Clues planted in this chapter</label><textarea data-rc="${i}" rows="1" style="min-height:44px" aria-label="Clues planted in this chapter" placeholder="One a line, e.g. the bow twitches at a loud noise">${esc((it.clues || []).map(k => k.text).join("\n"))}</textarea>`);
       if (!it.sx && ix > 0) out.push(`<label>True from</label><select data-when="${i}" aria-label="Secret true from"><option value="here" ${it.here ? "selected" : ""}>${esc(`\u201c${c.title}\u201d on`)}</option><option value="all" ${it.here ? "" : "selected"}>The start of the story</option></select>`);
       return out.join("");
@@ -2340,7 +2472,7 @@ function reviewBible(items, f, c, opt = {}) {
   };
   return new Promise(res => {
     const d = document.createElement("dialog"); d.className = "ask";
-    d.innerHTML = `<h3>${f ? "Suggested updates" : "Bible suggestions"}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Untick anything you don't want. You can edit the text before applying.${opt.send ? " \u201cAlways\u201d covers every chapter the entry is active in." : ""}</p>${opt.warn ? `<p style="margin:0 0 8px;font-size:14px;color:var(--warn)">${esc(opt.warn.trim())}</p>` : ""}${ask && !each ? `<label style="margin-top:0">These facts apply</label><select data-scope style="margin-bottom:8px"><option value="here">From \u201c${esc(c.title)}\u201d on (earlier chapters won\u2019t see them)</option><option value="all">To the whole story</option></select>` : ""}<div style="max-height:${ask && !each ? 44 : 55}vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" checked><span><b>${it.status || it.bond || it.clock ? "Set" : it.ox ? (it.ox.kind === "beat" ? "Mark as written" : "Mark as resolved") : it.sendOnly ? "Change sending" : it.action === "update" ? "Update" : "Add"}</b> \u00b7 ${esc(it.type)}${it.secret || it.out ? "" : " \u00b7 " + esc(it.name)}</span></label>${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.old && !it.sendOnly ? `<div class="mute" style="margin-top:6px">${it.status || it.bond || it.clock ? "Before" : "Current"}: ${esc(it.old)}</div>` : ""}${it.ox ? `<div style="margin-top:6px">${esc(it.text)}</div>` : it.sendOnly || it.status || it.bond || it.clock ? "" : `<textarea data-t="${i}" rows="3" style="margin-top:6px" aria-label="New text: ${esc(it.name)}">${esc(it.text)}</textarea>`}${ctl(it, i)}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
+    d.innerHTML = `<h3>${f ? "Suggested updates" : "Bible suggestions"}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Untick anything you don't want. You can edit the text before applying.${opt.send ? " \u201cAlways\u201d covers every chapter the entry is active in." : ""}</p>${opt.warn ? `<p style="margin:0 0 8px;font-size:14px;color:var(--warn)">${esc(opt.warn.trim())}</p>` : ""}${ask && !each ? `<label style="margin-top:0">These facts apply</label><select data-scope style="margin-bottom:8px"><option value="here">From \u201c${esc(c.title)}\u201d on (earlier chapters won\u2019t see them)</option><option value="all">To the whole story</option></select>` : ""}<div style="max-height:${ask && !each ? 44 : 55}vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" checked><span><b>${it.status || it.bond || it.clock || it.life ? "Set" : it.ox ? (it.ox.kind === "beat" ? "Mark as written" : "Mark as resolved") : it.sendOnly ? "Change sending" : it.action === "update" ? "Update" : "Add"}</b> \u00b7 ${esc(it.type)}${it.secret || it.out ? "" : " \u00b7 " + esc(it.name)}</span></label>${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.old && !it.sendOnly ? `<div class="mute" style="margin-top:6px">${it.status || it.bond || it.clock || it.life ? "Before" : "Current"}: ${esc(it.old)}</div>` : ""}${it.ox ? `<div style="margin-top:6px">${esc(it.text)}</div>` : it.sendOnly || it.status || it.bond || it.clock || it.life ? "" : `<textarea data-t="${i}" rows="3" style="margin-top:6px" aria-label="New text: ${esc(it.name)}">${esc(it.text)}</textarea>`}${ctl(it, i)}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
     document.body.appendChild(d);
     let out = null; d.querySelectorAll("[data-ckr]").forEach(r => clkWire(r));
     const val = (k, i) => { const e = d.querySelector(`[data-${k}="${i}"]`); return e ? e.value : null; };
@@ -2352,9 +2484,10 @@ function reviewBible(items, f, c, opt = {}) {
           const w = scope ? scope.value : val("when", i), sd = val("send", i);
           if (it.status) return { ...it, w: { ...it.w, ...Object.fromEntries(ST_F.map(([k]) => [k, val("st-" + k, i).trim()])) } };
           if (it.clock) { const k = clkRead(d.querySelector(`[data-ckr="${i}"]`)); return { ...it, clk: k, text: k ? "x" : "" }; }
+          if (it.life) return { ...it, st: val("lst", i), note: (val("lnt", i) || "").trim(), only: d.querySelector(`[data-lon="${i}"]`).checked };
           if (it.bond) { const w = Object.fromEntries(BD_F.map(([k]) => [k, val("bd-" + k, i).trim()])); w.lab = (val("bl", i) || "").trim(); return { ...it, turn: it.ask ? val("bmode", i) === "1" : it.turn, w, text: bdHas(w) ? "x" : "" }; }
           if (it.out) return { ...it, text: it.ox ? it.text : val("t", i).trim() };
-          if (it.secret) { const nm = k => val(k, i).split(",").map(x => x.trim()).filter(Boolean); return { ...it, text: val("t", i).trim(), here: val("when", i) === "here", own: (val("ow", i) || "").trim(), learned: nm("ln"), knew: nm("kn"), bel: belParse(val("bs", i), "sus").concat(belParse(val("bw", i), "wrong")), told: d.querySelector(`[data-rt="${i}"]`).checked, clues: val("rc", i).split("\n").map(t => t.trim()).filter(Boolean).map(t => ({ text: t, quote: ((it.clues || []).find(k => k.text === t) || {}).quote || "" })) }; }
+          if (it.secret) { const nm = k => val(k, i).split(",").map(x => x.trim()).filter(Boolean); return { ...it, text: val("t", i).trim(), here: val("when", i) === "here", own: (val("ow", i) || "").trim(), learned: nm("ln"), knew: nm("kn"), bel: belParse(val("bs", i), "sus").concat(belParse(val("bw", i), "wrong"), belParse(val("bn", i), "none")), told: d.querySelector(`[data-rt="${i}"]`).checked, clues: val("rc", i).split("\n").map(t => t.trim()).filter(Boolean).map(t => ({ text: t, quote: ((it.clues || []).find(k => k.text === t) || {}).quote || "" })) }; }
           return { ...it, text: it.sendOnly ? "" : val("t", i).trim(), here: w === "here" || w === "only", only: w === "only", pin: sd === null ? it.pin : sd === "always" };
         }).filter(x => x && (x.sendOnly || x.text));
       }
@@ -2425,7 +2558,7 @@ async function importCard(f, ev) {
       r.picked.forEach(it => { const ex = L.find(x => libKey(x.name) === libKey(it.name)), rec = { id: ex ? ex.id : uid(), ...it, from: fl.name, at: Date.now() }; if (ex) L[L.indexOf(ex)] = rec; else L.unshift(rec); n++; });
       save(true); setStatus(`Added ${n} to your library.`, "info", { label: "Undo", fn: () => { S.library = snap; save(true); } });
     } else {
-      const have = new Set(f.bible.map(e => libKey(e.name))), add = r.picked.filter(x => !have.has(libKey(x.name))), made = add.map(x => ({ id: uid(), name: x.name, type: x.type, aliases: x.aliases, pin: x.pin, cs: x.cs, text: x.text, ...(x.voice ? { voice: { ...x.voice } } : {}) }));
+      const have = new Set(f.bible.map(e => libKey(e.name))), add = r.picked.filter(x => !have.has(libKey(x.name))), made = add.map(x => ({ id: uid(), name: x.name, type: x.type, aliases: x.aliases, pin: x.pin, cs: x.cs, text: x.text, ...(x.voice ? { voice: { ...x.voice } } : {}), ...proOf(x) }));
       if (!made.length) return setStatus("Those entries are already in this fic.", "info");
       f.bible.unshift(...made); save(true); if (tab === "bible") render(); else updCtx();
       setStatus(`Added ${made.length} to the Bible${add.length < r.picked.length ? ` (${r.picked.length - add.length} skipped: already here)` : ""}.`, "info", { label: "Undo", fn: () => { f.bible = f.bible.filter(e => !made.includes(e)); save(true); if (tab === "bible") render(); else updCtx(); } });
@@ -2439,7 +2572,7 @@ async function saveToLib(f, en) {
   if (!nm || !(en.text || "").trim()) return setStatus("Give the entry a name and some text first.", "info");
   const L = lib(), ex = L.find(x => libKey(x.name) === libKey(nm));
   if (ex && !(await askYes("Replace library entry?", `"${nm}" is already in your library (saved from ${ex.from || "another fic"}). Replace it with this version?`, "Replace"))) return;
-  const rec = { id: ex ? ex.id : uid(), type: en.type, name: nm, aliases: en.aliases || "", pin: !!en.pin, cs: !!en.cs, text: en.text, ...(voHas(en) ? { voice: { ...en.voice } } : {}), from: f.title, at: Date.now() };
+  const rec = { id: ex ? ex.id : uid(), type: en.type, name: nm, aliases: en.aliases || "", pin: !!en.pin, cs: !!en.cs, text: en.text, ...(voHas(en) ? { voice: { ...en.voice } } : {}), ...proOf(en), from: f.title, at: Date.now() };
   if (ex) L[L.indexOf(ex)] = rec; else L.unshift(rec);
   save(true); setStatus(`Saved "${nm}" to your library. It's a copy: later edits here won't change it.`);
 }
@@ -2466,7 +2599,7 @@ async function libraryPicker(f) {
   }
   const have = new Set(f.bible.map(e => libKey(e.name))), add = picked.filter(x => !have.has(libKey(x.name))), skipped = picked.length - add.length;
   if (!add.length) return setStatus("Those entries are already in this fic.", "info");
-  const made = add.map(x => ({ id: uid(), name: x.name, type: x.type, aliases: x.aliases, pin: x.pin, cs: x.cs, text: x.text, ...(x.voice ? { voice: { ...x.voice } } : {}) }));
+  const made = add.map(x => ({ id: uid(), name: x.name, type: x.type, aliases: x.aliases, pin: x.pin, cs: x.cs, text: x.text, ...(x.voice ? { voice: { ...x.voice } } : {}), ...proOf(x) }));
   f.bible.unshift(...made); save(true); if (tab === "bible") render(); else updCtx();
   setStatus(`Added ${made.length} from the library${skipped ? ` (${skipped} skipped: already here)` : ""}.`, "info", { label: "Undo", fn: () => { f.bible = f.bible.filter(e => !made.includes(e)); save(true); if (tab === "bible") render(); else updCtx(); } });
 }
@@ -2514,7 +2647,7 @@ async function tidyBible(f) {
   if (ents.length < 3) return setStatus("Add a few more entries first.", "info");
   const model = (S.settings.chatModel ?? defChat()).trim() || defChat();
   let list = "", nUsed = 0; const shown = [];
-  ents.forEach(e => { const line = `[${e.type}${e.pin ? ", pinned" : ""}] ${e.name}${e.aliases ? " (aliases: " + e.aliases + ")" : ""}: ${e.text || ""}`; if (list.length + line.length < 40000) { list += line + "\n\n"; nUsed++; shown.push(e); } });
+  ents.forEach(e => { const line = `[${e.type}${e.pin ? ", pinned" : ""}] ${e.name}${entMeta(e, "aliases", f)}: ${e.text || ""}`; if (list.length + line.length < 40000) { list += line + "\n\n"; nUsed++; shown.push(e); } });
   const system = "You are a careful continuity editor who maintains a story bible for a fanfiction. You never invent facts and never drop a fact.";
   const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}BIBLE ENTRIES:\n${list}TASK: Propose cleanups. Return ONLY a JSON array with no prose and no code fences. Each item has:\n- "action": "merge", "rewrite", "remove" or "flag"\n- "name": for rewrite, remove and flag, exactly the existing entry's name\n- "names": for merge, the exact names of the two or more entries that are the same character, place or thing (give the name twice if two entries share it)\n- for merge, also "name" (final name), "type" (one of ${TYPES.join(", ")}) and "aliases" (comma-separated, optional)\n- "text": for merge and rewrite, the full new text\n- "reason": under 14 words\nRules: merge only entries that clearly describe the same subject. A rewrite must keep every fact, only removing repetition, contradictions inside the entry, and filler; keep it terse. Use remove only when an entry's content is fully covered by another entry. Use flag for entries too vague or thin to help the writer, or whose facts conflict with another entry. At most 15 items. If everything is fine, return [].`;
   const cg = await costGate(model, estTok(system) + estTok(user), 5000, 1, "This bible tidy");
@@ -2541,7 +2674,7 @@ async function tidyBible(f) {
       else if (it.action === "merge" && es.length > 1) {
         const k = es[0]; let al = mergeAliases(k.aliases, it.aliases);
         es.slice(1).forEach(e => { al = mergeAliases(al, [e.name, e.aliases].filter(Boolean).join(", ")); });
-        const oldName = k.name, olds0 = es.map(e => (e.text || "").trim()); k.name = it.name; k.type = it.type; k.text = it.text; k.pin = es.some(e => e.pin); k.cs = es.some(e => e.cs); if (!voHas(k)) { const ve = es.find(voHas); if (ve) k.voice = { ...ve.voice }; }
+        const oldName = k.name, olds0 = es.map(e => (e.text || "").trim()); k.name = it.name; k.type = it.type; k.text = it.text; k.pin = es.some(e => e.pin); k.cs = es.some(e => e.cs); if (!voHas(k)) { const ve = es.find(voHas); if (ve) k.voice = { ...ve.voice }; } PRO_F.forEach(p => { if (!k[p]) { const y = es.find(e => e[p]); if (y) k[p] = y[p]; } }); if (!(k.pv && k.pv.length)) { const y = es.find(e => e.pv && e.pv.length); if (y) k.pv = y.pv.map(v => ({ ...v })); } ["lb", "ln"].forEach(p => { if (!k[p]) { const y = es.find(e => e[p]); if (y) k[p] = y[p]; } }); if (!(k.lv && k.lv.length)) { const y = es.find(e => e.lv && e.lv.length); if (y) k.lv = y.lv.map(v => ({ ...v })); } LOOK_F.forEach(p => { if (!k[p]) { const y = es.find(e => e[p]); if (y) k[p] = y[p]; } }); if (!(k.lkv && k.lkv.length)) { const y = es.find(e => e.lkv && e.lkv.length); if (y) k.lkv = y.lkv.map(v => ({ ...v })); } Object.keys(TRAITS).forEach(kind => { if (!(k.tr && k.tr[kind])) { const y = es.find(e => e.tr && e.tr[kind]); if (y) k.tr = { ...(k.tr || {}), [kind]: JSON.parse(JSON.stringify(y.tr[kind])) }; } });
         const fr = es.map(e => Math.max(0, chIdx(f, e.from))), first = Math.min(...fr), later = [...new Set(fr)].sort((a, b) => a - b).slice(1);
         // Entries held until different chapters: each stretch sees only what had started by then, and the merged text begins with the last.
         if (later.length) { const upTo = i => olds0.filter((_, j) => fr[j] <= i).filter(Boolean).join("\n"); k.text = upTo(first); k.vers = later.map((i, j) => ({ id: uid(), ch: f.chapters[i].id, text: j === later.length - 1 ? it.text : upTo(i), ev: evFor(f, f.chapters[i].id) })); }
@@ -2564,6 +2697,182 @@ function linkRefs(f) {
   (f.bonds || []).forEach(x => { fix(x.a); fix(x.b); });
   (f.secrets || []).forEach(x => { if (x.own && !x.own.none) fix(x.own); x.who.forEach(fix); (x.bel || []).forEach(fix); });
   f.chapters.forEach(c => { fix(c.pov); (c.povs || []).forEach(y => fix(y.pov)); (c.state || []).forEach(fix); });
+}
+/* Pronouns and gender: e.pro = "they/them", e.gen = "nonbinary". Optional, characters only, set by the author; the AI never changes them. */
+const PRO_SET = ["she/her", "he/him", "they/them", "she/they", "he/they", "it/its"];
+const PRO_F = ["pro", "gen", "opro", "oname"];
+const proOf = e => ({ ...Object.fromEntries(PRO_F.filter(k => e && typeof e[k] === "string" && e[k].trim()).map(k => [k, e[k].trim().slice(0, 60)])), ...(e && LIFE_ST.includes(e.lb) && e.lb !== "alive" ? { lb: e.lb } : {}), ...(e && typeof e.ln === "string" && e.ln.trim() ? { ln: e.ln.trim().slice(0, 200) } : {}), ...Object.fromEntries(LOOK_F.filter(k => e && typeof e[k] === "string" && e[k].trim()).map(k => [k, e[k].trim()])), ...(e && e.tr ? { tr: Object.fromEntries(Object.entries(e.tr).filter(([, t]) => trHas(t.b)).map(([k, t]) => [k, { b: { ...t.b } }])) } : {}) });
+/* Looks over time. e.look = hair, eyes, build, scars, prosthetics; e.wear = what they usually wear. e.lkv = [{id, ch, look, wear, only}]: from chapter ch on,
+   both together; only = that chapter alone (a transformation that wears off). Same timing as pronouns: a flashback keeps the earlier looks. */
+const LOOK_F = ["look", "wear"];
+function lookAt(f, e, idx) {
+  const base = { look: e.look || "", wear: e.wear || "" }; let was = base, wi = -1, here = null;
+  (e.lkv || []).forEach(v => { const i = chIdx(f, v.ch); if (i < 0) return; if (i === idx) { here = v; return; } if (v.only || isBack(f, i) || !(i < idx && isPast(f, i, idx))) return; if (i >= wi) { was = v; wi = i; } });
+  if (here && isBack(f, idx)) was = null;
+  return { was, here };
+}
+const lookHas = o => !!o && LOOK_F.some(k => (o[k] || "").trim());
+const lookOne = o => [o.look && "looks: " + o.look.replace(/[.]+$/, ""), o.wear && "wears: " + o.wear.replace(/[.]+$/, "")].filter(Boolean).join("; ");
+function lookText(f, e, idx) {
+  if (!lookHas(e) && !(e.lkv && e.lkv.length)) return "";
+  const { was, here } = lookAt(f, e, idx);
+  if (here) return `${lookHas(was) ? "As this chapter opens, " + lookOne(was) + ". " : ""}During this chapter this changes to: ${lookOne(here) || "nothing noted"}${here.only ? ", for this chapter only (it wears off by the end, or as the text shows)" : ""} (keep the earlier look until that moment in the text).`;
+  return lookHas(was) ? lookOne(was)[0].toUpperCase() + lookOne(was).slice(1) + "." + (isBack(f, idx) ? " This chapter is a flashback: at this earlier time they may have looked or dressed differently, for example younger, so go by the chapter." : "") : "";
+}
+/* Traits over time, for age and beliefs. Each kind keeps its starting values in b and its changes in v, timed like looks: from chapter ch on, or only in that
+   chapter; a flashback keeps the earlier values. Text fields are cut to 300 characters. */
+const TRAITS = {
+  age: { title: "Age over time", help: "Age grows with the story clock unless you untick it, so a flashback ten years back makes them ten years younger. A change can make someone younger or older, and they keep growing from there. \u201cActs like\u201d is how their mind works, whatever their body\u2019s age.",
+    f: [["age", "Age", "e.g. 15, about 40, or ageless", "t"], ["grow", "Grows older with the story clock", "", "c"], ["mind", "Acts like", "e.g. the mind of a toddler, or an adult in a child\u2019s body", "a"], ["mem", "Memory", "e.g. remembers nothing before Beacon", "a"]] },
+  faith: { title: "Beliefs over time", help: "Religion, faith or what they believe in, and how sure they are. Add a change when it shifts, lapses or comes back.",
+    f: [["faith", "Believes", "e.g. prays to the Brothers, or none", "a"], ["sure", "", "", "s", [["", "Firm"], ["unsure", "Unsure, doubting"]]]] }
+};
+const trOf = (o, kind) => Object.fromEntries(TRAITS[kind].f.map(([k, , , t]) => [k, t === "c" ? (o && o[k] === false ? false : undefined) : o && typeof o[k] === "string" ? o[k].trim().slice(0, 300) : ""]).filter(([, x]) => x !== "" && x !== undefined));
+const trHas = o => !!o && Object.keys(o).some(k => k !== "id" && k !== "ch" && k !== "only" && o[k] !== "" && o[k] !== undefined);
+function trClean(e) {
+  const t = e.tr && typeof e.tr === "object" ? e.tr : {}, out = {};
+  Object.keys(TRAITS).forEach(kind => { const x = t[kind] || {}, b = trOf(x.b, kind), v = (Array.isArray(x.v) ? x.v : []).filter(y => y && typeof y.ch === "string" && y.ch).map(y => ({ id: String(y.id || uid()), ch: y.ch, ...trOf(y, kind), ...(y.only ? { only: true } : {}) }));
+    if (trHas(b) || v.length) out[kind] = { b, ...(v.length ? { v } : {}) }; });
+  if (Object.keys(out).length) e.tr = out; else delete e.tr;
+}
+function trAt(f, e, kind, idx) {
+  const t = e.tr && e.tr[kind]; if (!t) return { was: null, here: null };
+  let was = { ...t.b, ch: "" }, wi = -1, here = null;
+  (t.v || []).forEach(v => { const i = chIdx(f, v.ch); if (i < 0) return; if (i === idx) { here = v; return; } if (v.only || isBack(f, i) || !(i < idx && isPast(f, i, idx))) return; if (i >= wi) { was = v; wi = i; } });
+  if (here && isBack(f, idx)) was = null;
+  return { was, here };
+}
+// An age that is a number grows with the story clock from the chapter it was set in. Returns "16", "about 16" when a gap in the clock is unknown, or "".
+function ageNow(f, o, idx) {
+  const a = String(o.age || "").trim(), n = parseFloat(a); if (!/^\d+(?:\.\d+)?$/.test(a)) return a;
+  if (o.grow === false) return a;
+  const rows = clockRows(f), i = o.ch ? chIdx(f, o.ch) : 0, from = rows[i] ? (i === 0 && !o.ch ? 0 : rows[i].start) : 0, at = rows[idx] ? rows[idx].start : from;
+  const y = n + (at - from) / 365, sure = rows[idx] ? rows[idx].sure && (!rows[idx].back || rows[idx].known) : true;
+  if (y < 0) return "not born yet at this time";
+  return (sure ? "" : "about ") + Math.floor(y + 1e-6);
+}
+function trOne(f, kind, o, idx) {
+  if (!o || !trHas(o)) return "";
+  if (kind === "age") return [o.age && "age " + ageNow(f, o, idx), o.mind && "acts like " + o.mind.replace(/[.]+$/, ""), o.mem && "memory: " + o.mem.replace(/[.]+$/, "")].filter(Boolean).join("; ");
+  return o.faith ? o.faith.replace(/[.]+$/, "") + (o.sure === "unsure" ? ", but unsure and doubting" : "") : o.sure === "unsure" ? "unsure what they believe" : "";
+}
+function trText(f, e, kind, idx) {
+  const { was, here } = trAt(f, e, kind, idx), a = trOne(f, kind, was, idx), b = here && trOne(f, kind, here, idx);
+  if (here) return `${a ? "as this chapter opens, " + a + "; " : ""}during this chapter this changes to: ${b || "nothing noted"}${here.only ? ", for this chapter only" : ""} (keep the earlier one until that moment in the text)`;
+  return a;
+}
+const AGE_RULE = "AGE: write each character as old as listed for this chapter. \u201cActs like\u201d is how their mind works whatever their body\u2019s age: someone with a toddler\u2019s mind talks and behaves like one, and an adult mind in a child\u2019s body does not. \u201cMemory\u201d says what they have lost: they do not know or remember it now, even where other notes say they once did, until the text shows it coming back.";
+const FAITH_RULE = "BELIEFS: characters hold, practise and talk about the beliefs listed for this chapter, as their own. Someone unsure wavers and questions. Do not preach, mock or judge any belief in the narration.";
+// Appearance, age and beliefs for chapter idx, after the entry text.
+const trLines = (f, e, idx) => [["Appearance", lookText(f, e, idx)], ["Age", trText(f, e, "age", idx)], ["Beliefs", trText(f, e, "faith", idx)]].filter(([, t]) => t).map(([k, t]) => ` ${k} in this chapter: ${t.replace(/[.]?$/, ".")}`).join("");
+const LOOK_RULE = "APPEARANCE: describe characters by the looks and clothes given for this chapter. Where an entry's own text describes them differently, these are right. Mention them where a reader would notice, not every time someone appears.";
+/* Life and death. e.lb = "dead" or "unborn" as the story begins (absent = alive), e.ln = a note on it. e.lv = [{id, ch, st, note, only}]: from chapter ch on
+   the character is alive, dead or not born yet. only = in that chapter alone, then back to what came before (someone raised for one night). A change in a
+   flashback holds only inside it, and a flashback set before a death or a birth sees the earlier state. */
+const LIFE_ST = ["alive", "dead", "unborn", "fakedead", "fakealive"], LIFE_L = { alive: "Alive", dead: "Dead", unborn: "Not born yet", fakedead: "Alive, but believed dead", fakealive: "Dead, but believed alive" };
+const lifeDead = st => st === "dead" || st === "fakealive";   // really dead, whatever others think
+function lifeAt(f, e, idx) {
+  const base = { st: e.lb || "alive", note: e.ln || "", ch: "" }, hist = [base]; let was = base, here = null;
+  (e.lv || []).map(v => ({ v, i: chIdx(f, v.ch) })).filter(x => x.i > -1).sort((a, b) => a.i - b.i).forEach(({ v, i }) => {
+    if (i === idx) { here = v; return; }
+    if (v.only || isBack(f, i) || !(i < idx && isPast(f, i, idx))) return;
+    was = v; hist.push(v);
+  });
+  if (here && isBack(f, idx)) was = null;
+  return { was, here, now: here || was, hist };
+}
+// What the AI is told about one character's life in chapter idx, or "" when they are simply alive.
+function lifeText(f, e, idx) {
+  if (!e.lb && !(e.lv && e.lv.length)) return "";
+  const { was, here, hist } = lifeAt(f, e, idx), ch = v => v.ch ? "chapter " + (chIdx(f, v.ch) + 1) : "before the story begins", n = v => v.note ? " (" + v.note.replace(/[.]+$/, "") + ")" : "";
+  const one = (v, h) => { if (!v) return ""; const died = h.filter(x => lifeDead(x.st));
+    if (v.st === "fakedead") return `alive, but believed dead${v.ch ? " from chapter " + (chIdx(f, v.ch) + 1) : ""}${n(v)}. Anyone who has not learned the truth believes they are dead`;
+    if (v.st === "fakealive") return `dead${v.ch ? ", died in " + ch(v) : ", since before the story begins"}, but believed alive${n(v)}. Anyone who has not learned the truth believes they are still alive`;
+    if (v.st === "dead") return `dead${v.ch ? ", died in " + ch(v) : ", since before the story begins"}${n(v)}${!v.ch && isBack(f, idx) ? ". This chapter is a flashback, so at this earlier time they may still have been alive: go by the chapter, the story clock and the note" : ""}`;
+    if (v.st === "unborn") return `not born yet${n(v)}`;
+    if (died.length && h.indexOf(died[died.length - 1]) < h.indexOf(v)) return `alive again: died in ${ch(died[died.length - 1])} and was brought back in ${v === here ? "this chapter" : ch(v)}${n(v)}`;
+    if (v.ch && h.some(x => x.st === "unborn")) return `born in ${v === here ? "this chapter" : ch(v)}${n(v)}`;
+    return v.note ? `alive${n(v)}` : ""; };
+  const a = one(was, hist), b = here && one(here, hist.concat([here]));
+  if (here) return `${a ? "as this chapter opens, " + a : "alive as this chapter opens"}; during this chapter: ${b || (here.st === "alive" ? (was && was.st === "unborn" ? "born" : was && was.st === "fakedead" ? "the truth that they are alive comes out" : "brought back to life") : LIFE_L[here.st].toLowerCase())}${here.only ? ", for this chapter only" : ""} (keep the earlier state until that moment in the text)`;
+  return a;
+}
+const lifeOff = (f, e, idx) => { if (!e) return false; const { now, here } = lifeAt(f, e, idx); return !here && !!now && (lifeDead(now.st) || now.st === "unborn"); };   // dead or not born for the whole chapter
+/* Pronouns over time. e.pro, e.gen = from the start; e.opro, e.oname = the pronouns and name used by anyone who hasn't been told (a closeted character).
+   e.pv = [{id, ch, pro, gen, opro, oname}]: each takes over from chapter ch, whole, like a bond view. A change set in a flashback holds only inside it, and a
+   flashback set before a change keeps what came before. Returns { was, here } for chapter idx: here = a change during that chapter. */
+function proAt(f, e, idx) {
+  const base = proOf(e); let was = base, wi = -1, here = null;
+  (e.pv || []).forEach(v => { const i = chIdx(f, v.ch); if (i < 0 || (i !== idx && isBack(f, i))) return; if (i === idx) here = proOf(v); else if (i < idx ? isPast(f, i, idx) : false) { if (i >= wi) { was = proOf(v); wi = i; } } });
+  if (here && isBack(f, idx)) was = null;
+  return { was, here };
+}
+const proHas = o => !!o && PRO_F.some(k => o[k]);
+function proText(o) {
+  if (!o) return ""; const p = [o.pro && `pronouns: ${o.pro}`, o.gen && `gender: ${o.gen}`, (o.opro || o.oname) && `anyone who has not been told still uses ${[o.opro, o.oname && `the name \u201c${o.oname}\u201d`].filter(Boolean).join(" and ")}`];
+  return p.filter(Boolean).join("; ");
+}
+// The bracket after a character's name in what the AI reads: other names, pronouns, gender.
+// With f and idx: as of that chapter. Without idx: from the start, with the later changes listed.
+const entMeta = (e, al = "also called", f, idx) => {
+  const p = [(e.aliases || "").trim() && `${al}: ${e.aliases.trim()}`];
+  if (e.type === "character") {
+    if (f && idx !== undefined && idx >= 0) { const lt = lifeText(f, e, idx); if (lt) p.push("life: " + lt); const { was, here } = proAt(f, e, idx); p.push(here && proHas(was) ? `as this chapter opens, ${proText(was)}; from a point in this chapter on, ${proText(here)} (keep the earlier ones until that moment in the text)` : proText(here || was)); }
+    else { if (e.lb) p.push("life: " + (e.lb === "dead" ? "dead since before the story begins" : "not born yet as the story begins") + (e.ln ? " (" + e.ln + ")" : "")); if (f && e.lv && e.lv.length) p.push("life changes: " + e.lv.filter(v => chIdx(f, v.ch) > -1).sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch)).map(v => `chapter ${chIdx(f, v.ch) + 1}: ${LIFE_L[v.st].toLowerCase()}${v.only ? " (that chapter only)" : ""}${v.note ? " (" + v.note + ")" : ""}`).join("; ")); p.push(proText(proOf(e))); const vs = f ? (e.pv || []).filter(v => chIdx(f, v.ch) > -1).sort((a, b) => chIdx(f, a.ch) - chIdx(f, b.ch)) : e.pv || []; if (vs.length) p.push("changes: " + vs.map(v => `${f ? "from chapter " + (chIdx(f, v.ch) + 1) : "later"}${isBack(f || { chapters: [] }, f ? chIdx(f, v.ch) : -1) ? " (that flashback only)" : ""}, ${proText(proOf(v)) || "nothing set"}`).join("; ")); }
+  }
+  const q = p.filter(Boolean); return q.length ? ` (${q.join("; ")})` : "";
+};
+function proRule(es, f, idx) {
+  const at = e => { const a = f && idx >= 0 ? proAt(f, e, idx) : { was: proOf(e) }; return [a.was, a.here].filter(Boolean); }, all = es.filter(e => e.type === "character").flatMap(at);
+  const ps = all.filter(o => o.pro).map(o => ({ pro: o.pro })), hid = all.some(o => o.opro || o.oname);
+  if (!ps.length && !hid) return "";
+  if (!ps.length) return HID_RULE;
+  const they = ps.some(e => /\bthey\b/i.test(e.pro)), other = ps.some(e => !/^(?:she|he|they|it)\b/i.test(e.pro.trim()));
+  return "PRONOUNS: use the pronouns listed for each character, in the narration and when other characters talk about them. Only a character the notes say gets them wrong, or who has not been told, may use other ones." + (they ? " Singular they takes plural verbs (they are, they were) and themself or themselves. Where a group in the same sentence is also \"they\", use the name instead, so it stays clear who is meant." : "") + (ps.some(e => /\//.test(e.pro) && /^(?:she|he)\/they|^they\/(?:she|he)/i.test(e.pro)) ? " Someone with two sets, such as she/they, may be referred to with either; vary them naturally." : "") + (other ? " Other pronouns, such as xe/xem, are used exactly in the forms given." : "") + (hid ? " " + HID_RULE : "");
+}
+const LIFE_RULE = "LIFE AND DEATH: a character whose line says they are dead is not alive in this chapter. They cannot speak, act, be met or be talked to in the present, and others treat them as dead, unless their note says how they still appear, such as a ghost or a vision. They can be remembered, mourned, dreamed of or shown in a memory. A character not born yet cannot appear, and only someone who knows about the coming child may mention them. Someone alive again remembers dying unless the note says otherwise, and others react to their return. Someone believed dead is alive and can appear where they really are, but others treat them as dead until they learn otherwise; someone believed alive is dead, while others still expect them back. Who knows, suspects or has it wrong is in SECRETS when a secret covers it; otherwise no one else knows the truth. A change during this chapter happens only at that moment in the text.";
+const HID_RULE = "Where a character's line says what anyone who has not been told still uses, the narration still uses their listed pronouns and name, but characters who have not been told say and think the older pronouns and name. Who has been told is in SECRETS when a secret covers it; otherwise no one else has been told. Do not have anyone find out unless the TASK, the chapter goals or the outline call for it.";
+/* Family words. An entry with another name such as "Ruby's sister" or "Shoto's dad" is that person's sister or dad. In the text, "my sister" means the sister
+   of whoever says it: the speaker of a line of dialogue, found from a tag ("…," Todoroki said) or an action beat in the same paragraph, or the narrator outside
+   dialogue, which is the point-of-view character. "her sister" and "his sister", and dialogue whose speaker isn't clear ("he said", no tag), go by the
+   point-of-view character, as before. Returns the set of entries meant. */
+const REL_SYN = [["sister", "sis"], ["brother", "bro"], ["dad", "father", "papa", "daddy", "pa", "pops"], ["mom", "mother", "mum", "mama", "mommy", "mummy", "ma"], ["grandma", "grandmother", "granny", "nana"], ["grandpa", "grandfather", "gramps"], ["aunt", "auntie"], ["uncle"], ["son"], ["daughter"], ["cousin"], ["husband"], ["wife"], ["twin"]];
+const relCanon = w => { w = nkey(w).replace(/^(?:big|little|older|younger|elder|baby|kid|half|step)[ -]?/, ""); const g = REL_SYN.find(a => a.includes(w)); return g ? g[0] : w; };
+const SAY = "said|says|asked|asks|replied|replies|added|adds|muttered|mutters|murmured|murmurs|whispered|whispers|called|calls|shouted|shouts|yelled|yells|snapped|snaps|sighed|sighs|answered|answers|continued|admitted|insisted|explained|grumbled|hissed|mumbled|told|tells|offered|repeated|agreed|joked|teased|warned|breathed|began|went on|pointed out|cut in|managed|croaked|laughed|scoffed|huffed|drawled";
+function speakerOf(f, para, a, b) {
+  const NM = "([\\p{Lu}][\\p{L}\\p{M}'’-]*(?:\\s+[\\p{Lu}][\\p{L}\\p{M}'’-]*)?)", who = t => { if (/^I$/.test(t)) return "pov"; const e = findChar(f, t.replace(/['’]s$/, "").replace(/-(?:kun|san|chan|sama|senpai|sensei|dono|chin|tan)$/i, "")); return e && e.type === "character" ? e : null; };
+  const after = para.slice(b), before = para.slice(0, a);
+  let m = after.match(new RegExp("^[\\s,.!?—–-]*(?:" + NM + "\\s+(?:" + SAY + ")\\b|(?:" + SAY + ")\\s+" + NM + ")", "u")); if (m) return who(m[1] || m[2]) || (/^(?:he|she|they)$/i.test(m[1] || m[2]) ? 0 : 0);
+  if (new RegExp("^[\\s,.!?—–-]*(?:he|she|they|you)\\s+(?:" + SAY + ")\\b", "iu").test(after)) return 0;   // "he said": not sure who
+  if (new RegExp("^[\\s,.!?—–-]*I\\s+(?:" + SAY + ")\\b", "u").test(after)) return "pov";
+  m = before.match(new RegExp("(?:^|[.!?]['\"”]?\\s+)" + NM + "\\s+(?:" + SAY + ")\\b[^.!?\"“]*[,:]?\\s*$", "u")); if (m) return who(m[1]);
+  // An action beat: the sentence next to the line, if it starts with a name or "I". One starting with "he" or "she" isn't used.
+  const out = t => t.replace(/“[^”]*(?:”|$)|"[^"]*(?:"|$)/g, "\u00b6"), bn = out(before).split("\u00b6").pop().trim(), an = out(after).split("\u00b6")[0].trim();   // only the words outside quotes, between this line and the next
+  const beat = (bn ? bn.split(/(?<=[.!?])\s+/).pop() : "") || (an.replace(/^[\s,.!?—–-]+/, "").split(/(?<=[.!?])\s+/)[0] || "");
+  m = beat.match(new RegExp("^" + NM + "(?:['’]s)?\\s+[\\p{Ll}]", "u")); if (m && !/^(?:He|She|They|It|The|A|An|His|Her|Their|Its|This|That|Then|When|But|And|So)$/.test(m[1])) return who(m[1]) || 0;
+  return 0;
+}
+function relHits(f, text, notes, pov) {
+  const out = new Set(), R = []; f.bible.forEach(e => { if (e.type !== "character") return; String(e.aliases || "").split(",").forEach(a => { const m = a.trim().match(/^(.+?)['’]s\s+(.+)$/); if (!m || !REL.test(m[2].trim())) return; const o = findChar(f, m[1].trim()); if (o) R.push({ e, o, w: relCanon(m[2]) }); }); });
+  if (!R.length) return out;
+  const words = [...new Set(R.flatMap(x => REL_SYN.find(g => g[0] === x.w) || [x.w]))].sort((a, b) => b.length - a.length).join("|");
+  const re = new RegExp("(^|[^\\p{L}])(?:(my|her|his|their|our|your)\\s+)?(?:(?:big|little|older|younger|elder|baby|kid|half|step)[ -]?)?(" + words + ")(?![\\p{L}])", "giu");
+  const give = (who, w) => R.forEach(x => { if (x.w === w && (who === "pov" ? pov.includes(x.o) : x.o === who)) out.add(x.e); });
+  const narr = t => { let m; re.lastIndex = 0; while ((m = re.exec(t))) if (m[2]) give("pov", relCanon(m[3])); };
+  narr(notes);
+  String(text || "").split(/\n+/).forEach(p => {
+    const qs = [], qre = /“[^”\n]*(?:”|$)|"[^"\n]*(?:"|$)/g; let q; while ((q = qre.exec(p))) qs.push([q.index, q.index + q[0].length]);
+    const sp = qs.map(([a, b]) => speakerOf(f, p, a, b)), any = sp.find(x => x) || 0;
+    let m; re.lastIndex = 0;
+    while ((m = re.exec(p))) {
+      const at = m.index + m[1].length, k = qs.findIndex(([a, b]) => at > a && at < b), w = relCanon(m[3]), pr = (m[2] || "").toLowerCase();
+      if (k < 0) { if (pr) give("pov", w); continue; }   // narration: the point-of-view character's family
+      const s = sp[k] || any;
+      if ((pr === "my" || (!pr && /^\p{Lu}/u.test(m[3]))) && s) give(s, w);   // "My sister…" or "Dad!" from a known speaker: theirs
+      else if (pr || /^\p{Lu}/u.test(m[3])) give("pov", w);   // not sure who: as before
+    }
+  });
+  return out;
 }
 /* After merging entries into k: everything that pointed at the others now points at k. Two bonds for the same direction become one (k's own views win
    where both have one for the same chapter), a pair of k with itself goes, and a person listed twice in a secret or a chapter's status keeps their first row. */
@@ -2600,8 +2909,8 @@ function secretItems(f, c, arr, quote, secs) {
     const learned = names(x.learned).filter(n => ["new", "no"].includes(st(n))), knew = names(x.knew).filter(n => st(n) === "new" && !learned.some(y => nkey(y) === nkey(n)));
     const own = !(sx && sx.own) && typeof x.owner === "string" && x.owner.trim() && !/^(none|no one|nobody|unknown|n\/a)[.]?$/i.test(x.owner.trim()) ? mkWho(f, x.owner).name : "";
     if (own && st(own) === "new" && !learned.concat(knew).some(n => nkey(n) === nkey(own))) knew.unshift(own);
-    const cur = sx ? belAt(f, sx, ix, true) : [], bel = [["suspects", "sus"], ["wrong", "wrong"]].flatMap(([k, kind]) => (Array.isArray(x[k]) ? x[k] : []).map(y => typeof y === "string" ? { name: y, what: "" } : y).filter(y => y && typeof y.name === "string" && y.name.trim()).map(y => ({ name: mkWho(f, y.name).name, kind, text: typeof y.what === "string" ? y.what.trim().replace(/\s+/g, " ").slice(0, 200) : "" })))
-      .filter((b, i, a) => belHas(b) && st(b.name) !== "knows" && !learned.concat(knew).some(n => nkey(n) === nkey(b.name)) && a.findIndex(y => nkey(y.name) === nkey(b.name)) === i && !cur.some(r => nkey(r.name) === nkey(b.name) && r.now.kind === b.kind && (!b.text || nkey(r.now.text) === nkey(b.text)))).slice(0, 8);
+    const cur = sx ? belAt(f, sx, ix, true) : [], bel = [["suspects", "sus"], ["wrong", "wrong"], ["unsure", "none"]].flatMap(([k, kind]) => (Array.isArray(x[k]) ? x[k] : []).map(y => typeof y === "string" ? { name: y, what: "" } : y).filter(y => y && typeof y.name === "string" && y.name.trim()).map(y => ({ name: mkWho(f, y.name).name, kind, text: typeof y.what === "string" ? y.what.trim().replace(/\s+/g, " ").slice(0, 200) : "" })))
+      .filter((b, i, a) => belHas(b) && (b.kind !== "none" || cur.some(r => nkey(r.name) === nkey(b.name) && r.now.kind !== "none")) && st(b.name) !== "knows" && !learned.concat(knew).some(n => nkey(n) === nkey(b.name)) && a.findIndex(y => nkey(y.name) === nkey(b.name)) === i && !cur.some(r => nkey(r.name) === nkey(b.name) && r.now.kind === b.kind && (!b.text || nkey(r.now.text) === nkey(b.text)))).slice(0, 8);
     const rs = sx && readerAt(f, sx, ix), told = x.reader === "told" && !(rs && (rs.st === "knows" || rs.st === "learns")), seen = new Set(((sx && sx.clues) || []).map(y => nkey(y.text)));
     const clues = rs && rs.st === "knows" ? [] : (Array.isArray(x.clues) ? x.clues : []).map(y => typeof y === "string" ? { what: y } : y).filter(y => { const k = y && typeof y.what === "string" ? nkey(y.what) : ""; if (!k || seen.has(k)) return false; seen.add(k); return true; }).map(y => ({ text: y.what.trim().replace(/\s+/g, " ").slice(0, 200), quote: quote(y) })).slice(0, 5);
     const key = sx ? sx.id : nkey(raw); if (used.has(key) || (sx && !learned.length && !knew.length && !bel.length && !told && !clues.length)) return null; used.add(key);
@@ -2644,7 +2953,7 @@ function applyOutline(f, c, it, n) {
 function applyScan(f, c, picked) {
   const ix = f.chapters.indexOf(c), n = { na: 0, nu: 0, nt: 0, on: 0, off: 0, ns: 0, us: 0, nw: 0, nr: 0, no: 0, st: 0, vw: 0, ck: 0 };
   picked.forEach(it => {
-    if (it.secret || it.out || it.status || it.bond || it.clock) return;
+    if (it.secret || it.out || it.status || it.bond || it.clock || it.life) return;
     const ex = f.bible.find(e => nkey(e.name) === nkey(it.name)), here = it.here && ix > 0;
     if (!ex) {
       if (!it.text || (it.strict && it.action === "update")) return;
@@ -2663,6 +2972,7 @@ function applyScan(f, c, picked) {
     }
     if (it.canSend && !!it.pin !== !!ex.pin) { ex.pin = !!it.pin; n[ex.pin ? "on" : "off"]++; }
   });
+  picked.forEach(it => { if (it.life && applyLife(f, c, it)) n.lf = (n.lf || 0) + 1; });
   picked.forEach(it => { if (it.secret) applySecret(f, c, it, n); else if (it.bond) { applyBond(f, c, it); n.vw++; } else if (it.clock) { if (it.clk) { c.clk = { ...it.clk }; n.ck++; } } else if (it.out) applyOutline(f, c, it, n); else if (it.status) { putStatus(f, c, it.name, { at: it.w.at, cond: it.w.cond, has: it.w.has }); c.stSig = textSig(c.text); n.st++; } });   // after the entries, so new characters can be linked
   return n;
 }
@@ -2678,7 +2988,7 @@ function scanAsk(f, c, opt = {}) {
   // blind = entries the model can't see in full. What it says about those is added to their text, never put in its place.
   const blind = new Set(), bLines = [], bNames = []; let bUsed = 0;
   f.bible.filter(e => e.name || e.text).forEach(e => {
-    const t = entText(f, e, ix, true), line = `[${e.type}${e.pin || e.type === "rule" ? ", always sent" : ""}] ${e.name}${e.aliases ? " (aliases: " + e.aliases + ")" : ""}: ${t.slice(0, 2500)}`;
+    const t = entText(f, e, ix, true), lk = e.type === "character" ? trLines(f, e, ix) : "", line = `[${e.type}${e.pin || e.type === "rule" ? ", always sent" : ""}] ${e.name}${entMeta(e, "aliases", f, ix)}: ${t.slice(0, 2500)}${lk ? " (Set by the author:)" + lk : ""}`;
     if (t.length > 2500) blind.add(e.id);
     if (bUsed + line.length <= 40000) { bLines.push(line); bUsed += line.length + 1; } else { blind.add(e.id); if (e.name) bNames.push(e.name); }
   });
@@ -2691,7 +3001,7 @@ function scanAsk(f, c, opt = {}) {
     + (opt.view ? " Use view items, not entry text, for how characters feel about each other." : "")
     + (send ? ` Entries marked "always sent" take up room in every request, so keep them few: suggest "always" only for things at the heart of the story now, and "mentioned" for an always-sent entry that no longer drives it. To change only how an entry is sent, return an update with "name", "send" and "reason" and leave out "text". Leave "send" out when it should stay as it is. Rules are always sent, so never give them "send".` : "");
   const secs = opt.sec ? (f.secrets || []).slice() : [], secList = secs.map((x, i) => { const g = k => x.who.filter(w => knowState(f, w, ix, true) === k).map(w => kName(f, w)); return `S${i + 1}: ${x.text.trim().slice(0, 500)} (${secOwner(x) ? kName(f, x.own) + "'s secret; " : ""}knew before this chapter: ${g("knows").join(", ") || (secUnset(x) ? "not noted" : "no one")}${g("learns").length ? "; already recorded as finding out here: " + g("learns").join(", ") : ""}${belAt(f, x, ix, true).map(r => "; " + belText(r.now, r.name).replace(/[.]$/, "")).join("")}${(r => r ? "; the reader " + (r.st === "knows" ? "already knows" : "does not know yet") + (r.before.concat(r.here).length ? ", clues so far: " + clueList(r.before.concat(r.here)) : "") : "")(readerAt(f, x, ix))})`; }).join("\n").slice(0, 8000);
-  const secTask = opt.sec ? `\n\nSECRET ITEMS: in the same array, also return an item for each secret this chapter introduces, and for each current secret someone learns, begins to suspect or gets wrong here, and for each one the reader is told or given a new clue about. A secret is something true that at least one character hides or that others do not know. Each has:\n- "action": "secret"\n- "id": the current secret's number, such as "S1", or "new"\n- "text": the secret in one plain sentence, without saying who knows; only for a new one\n- "owner": only for a new one, the one character who is hiding it; "" if no single character is\n- "learned": names of characters the chapter shows finding it out\n- "knew": names of characters the text shows already knew before this chapter\n- "suspects": who comes to suspect it here without being sure, as a list of {"name", "what"}, where "what" is the clue or their guess in under 20 words\n- "wrong": who comes to believe something false about it here, as a list of {"name", "what"}, where "what" is the false belief as a plain statement in under 20 words\n- "reader": "told" if this chapter plainly tells the reader this secret for the first time, through narration, thoughts or dialogue; otherwise ""\n- "clues": hints this chapter plants for the reader without telling them, as a list of {"what", "quote"}, where "what" describes the hint in under 15 words and "quote" is 5 to 20 words copied exactly; only new ones\n- "when": for a new one, "from_here" if the thing itself first happens in this chapter, otherwise "whole_story"\n- "quote" and "reason" as above\nSuspecting is not knowing. Not knowing is not a false belief: use "wrong" only when the text shows what they believe instead. Leave a secret out when nothing about it changes here. At most 5.` : "";
+  const secTask = opt.sec ? `\n\nSECRET ITEMS: in the same array, also return an item for each secret this chapter introduces, and for each current secret someone learns, begins to suspect or gets wrong here, and for each one the reader is told or given a new clue about. A secret is something true that at least one character hides or that others do not know. Each has:\n- "action": "secret"\n- "id": the current secret's number, such as "S1", or "new"\n- "text": the secret in one plain sentence, without saying who knows; only for a new one\n- "owner": only for a new one, the one character who is hiding it; "" if no single character is\n- "learned": names of characters the chapter shows finding it out\n- "knew": names of characters the text shows already knew before this chapter\n- "suspects": who comes to suspect it here without being sure, as a list of {"name", "what"}, where "what" is the clue or their guess in under 20 words\n- "wrong": who comes to believe something false about it here, as a list of {"name", "what"}, where "what" is the false belief as a plain statement in under 20 words\n- "unsure": who here drops a suspicion or a false belief they held about it, without learning the truth (they give up, or start to doubt it), as a list of {"name", "what"}, where "what" is why in under 20 words\n- "reader": "told" if this chapter plainly tells the reader this secret for the first time, through narration, thoughts or dialogue; otherwise ""\n- "clues": hints this chapter plants for the reader without telling them, as a list of {"what", "quote"}, where "what" describes the hint in under 15 words and "quote" is 5 to 20 words copied exactly; only new ones\n- "when": for a new one, "from_here" if the thing itself first happens in this chapter, otherwise "whole_story"\n- "quote" and "reason" as above\nSuspecting is not knowing. Not knowing is not a false belief: use "wrong" only when the text shows what they believe instead. Leave a secret out when nothing about it changes here. At most 5.` : "";
   // Numbered for the model: what is still open as of this chapter. Anything finished by now is listed only so it isn't added again.
   const outs = opt.out ? (f.outline || []).filter(o => o.text.trim() && outState(f, o, ix) === "open" && (o.kind === "beat" || chIdx(f, o.ch) <= ix)) : [];
   const outList = outs.map((o, i) => `O${i + 1} [${o.kind === "beat" ? "planned beat" + (chIdx(f, o.ch) > -1 ? " for chapter " + (chIdx(f, o.ch) + 1) : "") : "open plot thread"}]: ${o.text.trim().slice(0, 400)}`).join("\n").slice(0, 8000);
@@ -2699,13 +3009,15 @@ function scanAsk(f, c, opt = {}) {
   const outTask = opt.out ? `\n\nOUTLINE ITEMS: in the same array, also return an item for each outline line this chapter finishes, and for each new plot thread it opens. Each has:\n- "action": "outline"\n- "id": the line's number, such as "O1", if this chapter finishes it, or "new" for a new plot thread\n- "text": only for a new thread: the open question, promise or danger in one sentence\n- "quote" and "reason" as above\nA planned beat is finished only when the whole beat happens on the page. A thread is finished only when the chapter settles it for good; progress is not enough. A new thread is something a reader will expect a later chapter to settle; leave out mood, small talk, and anything opened and settled in this same chapter. At most 3 new threads.` : "";
   const stPrev = opt.stat && !isBack(f, ix) ? [...statusAt(f, part && part.i ? ix : ix - 1, !!(part && part.i)).values()].filter(x => stText(x.w)).map(x => `- ${kName(f, x.w)}: ${stText(x.w)}`).join("\n").slice(0, 5000) : "";
   const stTask = opt.stat ? `\n\nSTATUS ITEMS: in the same array, also return one item for each named character who matters and appears in this chapter, giving their situation at the END of the ${part ? "text below" : "chapter"}. Each has:\n- "action": "status"\n- "name"\n- "where": the place they are in when last seen\n- "condition": lasting physical state: injuries, exhaustion, broken Aura, lost powers; "" if unhurt\n- "has": weapons and important objects they carry, with any damage or loss; "" if the text doesn't say; "none" if it shows they no longer have anything\n- "quote" and "reason" as above\nGive only what a next scene must respect, under 20 words a field. Never invent. Keep an earlier injury or damaged item unless the chapter shows it healed or mended, or enough time clearly passes. At most 8 characters.` : "";
+  const lfNow = opt.stat ? f.bible.filter(e => e.type === "character" && e.name).map(e => { const t = lifeText(f, e, ix); return t ? `- ${e.name}: ${t}` : ""; }).filter(Boolean).join("\n").slice(0, 4000) : "";
+  const lfTask = opt.stat ? `\n\nLIFE ITEMS: in the same array, also return an item when this chapter shows a named character die, be born, or come back to life, or shows that someone believed dead is alive, or the reverse. Each has:\n- "action": "life"\n- "name"\n- "change": "dies", "born", "returns" (brought back, or the truth that they are alive comes out), "believed_dead" (alive, but others now think they are dead) or "believed_alive" (dead, but others think they are alive)\n- "note": how, under 15 words\n- "only": true only if the text makes clear it lasts for this chapter alone\n- "quote" and "reason" as above\nNever for a dream, vision, memory, flashback, near-death, rumour or threat, or a death undone later in the same chapter. Only what the text shows happening, not what a character fears.${lfNow ? "\nLIFE STATUS BEFORE THIS CHAPTER (do not report these again):\n" + lfNow : ""}` : "";
   const vwPrev = opt.view ? (f.bonds || []).map(x => { const n = bondAt(f, x, ix).now; return n ? `- ${bdName(f, x)}: ${bdText(n)}` : ""; }).filter(Boolean).join("\n").slice(0, 8000) : "";
   const vwTask = opt.view ? `\n\nVIEW ITEMS: in the same array, also return an item when this chapter changes how one named character sees another, or clearly shows it for a pair with no current view. Each direction is its own item: A may trust B while B does not trust A. Describe how things stand at the END of the ${part ? "text below" : "chapter"}. Each has:\n- "action": "view"\n- "from": the character whose view it is\n- "to": the character they are looking at\n- "feels": what they privately feel about, believe about or want from the other\n- "shows": how they act toward them, where that differs or matters\n- "calls": a nickname or form of address they use for them in the text; "" if nothing notable\n- "label": the view in 2 to 5 words, such as "Quietly curious" or "Trusts her eye"\n- "turning": true only if this chapter lastingly changes how they see the other, such as a fight, a betrayal, a confession or trust won; false if it only adds a lasting detail to the current view\n- "quote" and "reason" as above\nUnder 25 words a field. Most chapters have no turning point for most pairs. With "turning" false, keep what is still true in the current view and work the detail in, instead of describing the chapter. Give the full current view, not only what changed. A mood that passes within the chapter is not a change, and neither is the current view shown again or in new words: return nothing for those. For a pair with no current view, return one only if later chapters need it, not for a single friendly, polite or teasing moment between side characters. Views can get worse as well as better. Never make a feeling stronger, or romantic, than the text shows. At most 4.` : "";
   const ckNow = clockLines(f, ix), ckTask = opt.clock && !c.clk && !(part && part.i) ? `\n\nTIME ITEM: in the same array, also return one item saying when this chapter happens, if the text shows it:\n- "action": "time"\n${ix ? `- "gap": when it starts compared with the end of the previous chapter: "right_after", "same_day", "next_day", "later", or "flashback" if it happens before the previous chapter; "" if the text doesn't show it\n- "amount" and "unit": for "later" and "flashback", how much time, as a number and "hours", "days", "weeks", "months" or "years"; leave them out if the text doesn't say\n` : ""}- "when": the date or time of day it opens, in a few words; "" if not shown\n${part ? "" : `- "covers_amount" and "covers_unit": how much story time the chapter covers, only if it is more than a few hours\n`}- "quote" and "reason" as above\nNever guess. Leave the item out if the text shows none of this.` : "";
-  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bible || "(empty)"}${ckNow ? "\n\nSTORY CLOCK (chapters so far):\n" + ckNow : ""}${ckTask && ix ? "\n\nEND OF THE PREVIOUS CHAPTER (only for judging how much time passed):\n" + f.chapters[ix - 1].text.trim().slice(-600) : ""}${opt.view ? "\n\nHOW CHARACTERS CURRENTLY SEE EACH OTHER:\n" + (vwPrev || "(not recorded)") : ""}${opt.sec ? "\n\nCURRENT SECRETS:\n" + (secList || "(none)") : ""}${opt.out ? "\n\nCURRENT OUTLINE:\n" + (outList || "(none)") + (outDone ? "\nALREADY FINISHED (do not add again): " + outDone : "") : ""}${opt.stat ? `\n\nSTATUS BEFORE THIS ${part ? "PART" : "CHAPTER"}:\n` + (stPrev || "(not recorded)") : ""}\n\nCHAPTER ${ix + 1} OF ${f.chapters.length}, "${c.title}"${part ? ` (part ${part.i + 1} of ${part.n} of a long chapter${part.i ? ". The notes above already include what the earlier parts showed, so report only what this part adds or changes" : ""})` : ""}:\n${part && part.prev ? "[The part before ended: ..." + part.prev + "]\n\n" : ""}${body}\n\nTASK: Propose bible changes based on this chapter. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated, optional\n- "text": 1 to 3 concrete sentences; for an update, the full replacement text for that entry${extraFields}\n- "quote": 5 to 20 words copied exactly from the chapter that show it\n- "reason": under 12 words${sharedLine(f)}\nRules: include only facts established in the chapter text and never invent. Do not repeat facts already in the bible. Prefer a few useful items, at most 8. New named characters, new rules or abilities, changed relationships or status, and new places qualify. Leave out unnamed people (\"the man\", \"a guard\") unless the chapter makes clear they will matter again; then name the entry by who they are, such as \"Valek\'s Faunus aide\", and never invent a name. Words like Father, Mom or Sister mean someone different depending on who says them: never use one as a name or alias.${extraRules}${secTask}${outTask}${stTask}${vwTask}${ckTask}${secTask || outTask || stTask || vwTask || ckTask ? "\n\n" : " "}${opt.many ? "You are reading the whole story one chapter at a time, so report only what later chapters need to stay consistent, and update an entry only when something lasting changes. " : ""}If nothing qualifies, return [].${opt.note ? "\n\nTHE AUTHOR ASKS YOU TO LOOK FOR (include it if the chapter supports it): " + opt.note : ""}`;
+  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bible || "(empty)"}${ckNow ? "\n\nSTORY CLOCK (chapters so far):\n" + ckNow : ""}${ckTask && ix ? "\n\nEND OF THE PREVIOUS CHAPTER (only for judging how much time passed):\n" + f.chapters[ix - 1].text.trim().slice(-600) : ""}${opt.view ? "\n\nHOW CHARACTERS CURRENTLY SEE EACH OTHER:\n" + (vwPrev || "(not recorded)") : ""}${opt.sec ? "\n\nCURRENT SECRETS:\n" + (secList || "(none)") : ""}${opt.out ? "\n\nCURRENT OUTLINE:\n" + (outList || "(none)") + (outDone ? "\nALREADY FINISHED (do not add again): " + outDone : "") : ""}${opt.stat ? `\n\nSTATUS BEFORE THIS ${part ? "PART" : "CHAPTER"}:\n` + (stPrev || "(not recorded)") : ""}\n\nCHAPTER ${ix + 1} OF ${f.chapters.length}, "${c.title}"${part ? ` (part ${part.i + 1} of ${part.n} of a long chapter${part.i ? ". The notes above already include what the earlier parts showed, so report only what this part adds or changes" : ""})` : ""}:\n${part && part.prev ? "[The part before ended: ..." + part.prev + "]\n\n" : ""}${body}\n\nTASK: Propose bible changes based on this chapter. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated, optional\n- "text": 1 to 3 concrete sentences; for an update, the full replacement text for that entry${extraFields}\n- "quote": 5 to 20 words copied exactly from the chapter that show it\n- "reason": under 12 words${sharedLine(f)}\nRules: include only facts established in the chapter text and never invent. Do not repeat facts already in the bible. Prefer a few useful items, at most 8. New named characters, new rules or abilities, changed relationships or status, and new places qualify. Leave out unnamed people (\"the man\", \"a guard\") unless the chapter makes clear they will matter again; then name the entry by who they are, such as \"Valek\'s Faunus aide\", and never invent a name. Words like Father, Mom or Sister mean someone different depending on who says them: never use one as a name or alias. Write about each character with the pronouns listed for them, and never add, change or guess anyone\'s pronouns or gender. Appearance, age and beliefs listed as set by the author are kept by the author: do not repeat them in entry text, and give a lasting change to how someone looks, dresses, how old they are or act, what they remember or what they believe only as a short reason on their update. Keep to each character\'s life status as listed: if this chapter shows someone die, be born or come back to life, say so in their entry text and reason.${extraRules}${secTask}${outTask}${stTask}${lfTask}${vwTask}${ckTask}${secTask || outTask || stTask || vwTask || ckTask ? "\n\n" : " "}${opt.many ? "You are reading the whole story one chapter at a time, so report only what later chapters need to stay consistent, and update an entry only when something lasting changes. " : ""}If nothing qualifies, return [].${opt.note ? "\n\nTHE AUTHOR ASKS YOU TO LOOK FOR (include it if the chapter supports it): " + opt.note : ""}`;
   return { system, user, time, send, parse(arr) {
     arr = dropAmb(f, arr);
-    const seen = new Map(), quote = x => typeof x.quote === "string" && hasQuote(c.text, x.quote) ? x.quote.trim() : "", items = arr.filter(x => x && x.action !== "secret" && x.action !== "outline" && x.action !== "status" && x.action !== "view" && x.action !== "time" && typeof x.name === "string" && x.name.trim()).map(x => {
+    const seen = new Map(), quote = x => typeof x.quote === "string" && hasQuote(c.text, x.quote) ? x.quote.trim() : "", items = arr.filter(x => x && x.action !== "secret" && x.action !== "outline" && x.action !== "status" && x.action !== "view" && x.action !== "time" && x.action !== "life" && typeof x.name === "string" && x.name.trim()).map(x => {
       const ex = scanEntry(f, x.name, x.type), old = ex ? entText(f, ex, ix, true) : "", raw = typeof x.text === "string" ? x.text.trim() : "";
       const type = ex ? ex.type : TYPES.includes(x.type) ? x.type : "lore", canSend = type !== "rule", was = !!(ex && ex.pin);
       const pin = send && canSend && (x.send === "always" || x.send === "mentioned") ? x.send === "always" : was, sendChg = !!ex && pin !== was;
@@ -2716,6 +3028,7 @@ function scanAsk(f, c, opt = {}) {
     if (opt.clock) items.push(...clockItems(f, c, arr, quote));
     if (opt.view) items.push(...bondItems(f, c, arr, quote));
     if (opt.out) items.push(...outlineItems(f, c, arr, quote, outs));
+    if (opt.stat) items.push(...lifeItems(f, c, arr, quote));
     if (opt.stat) { const its = statusItems(f, c, arr, quote); items.push(...its); if (!its.length && c.state && arr.some(x => x && x.action === "status")) { c.stSig = textSig(c.text); if (S.fics.includes(f)) save(); } }   // re-read and nothing moved: up to date again
     return items;
   } };
@@ -2750,7 +3063,7 @@ async function scanChapter(f, c, opt, model, key, signal, tick) {
 }
 // Joins what the parts said about the same thing. For a status or a view the last word counts; entry text, names and clues add up.
 function scanMerge(f, draft, items) {
-  const keyOf = it => it.clock ? "c" : it.status ? "w:" + stKey(draft, it.w) : it.bond ? "v:" + stKey(draft, it.a) + ">" + stKey(draft, it.b) : histDep(it);
+  const keyOf = it => it.clock ? "c" : it.life ? "l:" + nkey(it.name) : it.status ? "w:" + stKey(draft, it.w) : it.bond ? "v:" + stKey(draft, it.a) + ">" + stKey(draft, it.b) : histDep(it);
   const out = new Map(), closed = new Set(), join = (a, b, k = nkey) => a.concat(b.filter(y => !a.some(z => k(z) === k(y))));
   items.forEach(it => {
     const k = keyOf(it), p = out.get(k); if (closed.has(k)) return;
@@ -2758,6 +3071,7 @@ function scanMerge(f, draft, items) {
     if (it.out) { out.delete(k); closed.add(k); return; }   // a thread opened and settled in the same chapter
     if (it.clock) return;
     p.quote = it.quote || p.quote; p.reason = it.reason || p.reason;
+    if (it.life) { p.st = it.st; p.note = it.note || p.note; p.only = it.only; return; }
     if (it.status || it.bond) { p.w = it.w; if (it.bond && it.turn) p.turn = true; return; }
     if (it.secret) {
       p.learned = join(p.learned, it.learned); p.knew = join(p.knew, it.knew).filter(n => !p.learned.some(y => nkey(y) === nkey(n))); p.moved = join(p.moved, it.moved);
@@ -2767,8 +3081,9 @@ function scanMerge(f, draft, items) {
     if (it.text) { const add = it.append && p.text; p.text = add ? p.text + "\n" + it.text : it.text; if (!add) p.append = it.append; p.here = p.here || it.here; }
     p.aliases = mergeAliases(p.aliases, it.aliases); p.pin = it.pin;
   });
-  const rank = it => it.secret ? 1 : it.clock ? 2 : it.bond ? 3 : it.out ? 4 : it.status ? 5 : 0, by = (a, x) => (x && (a || []).find(y => y.id === x.id)) || null;
+  const rank = it => it.secret ? 1 : it.clock ? 2 : it.life ? 2.5 : it.bond ? 3 : it.out ? 4 : it.status ? 5 : 0, by = (a, x) => (x && (a || []).find(y => y.id === x.id)) || null;
   return [...out.values()].map(it => {   // point back at the real notes instead of the working copy
+    if (it.life) return it;
     if (it.status) return nkey(it.old) === nkey(stText(it.w)) ? null : it;
     if (it.bond) return nkey(it.old) === nkey(bdText(it.w)) ? null : it;
     if (it.secret) it.sx = by(f.secrets, it.sx); else if (it.out) it.ox = by(f.outline, it.ox);
@@ -2776,7 +3091,7 @@ function scanMerge(f, draft, items) {
     return it;
   }).filter(Boolean).sort((a, b) => rank(a) - rank(b));
 }
-const scanBits = did => [[did.na, "added"], [did.nu, "updated"], [did.nt, did.nt === 1 ? "timeline change" : "timeline changes"], [did.ns, did.ns === 1 ? "secret added" : "secrets added"], [did.us, did.us === 1 ? "secret updated" : "secrets updated"], [did.nw, did.nw === 1 ? "beat written" : "beats written"], [did.nr, did.nr === 1 ? "thread resolved" : "threads resolved"], [did.no, did.no === 1 ? "new thread" : "new threads"], [did.st, did.st === 1 ? "character status set" : "character statuses set"], [did.vw, did.vw === 1 ? "character view set" : "character views set"], [did.ck, "chapter time set"], [did.on, "set to Always"], [did.off, "set to only when mentioned"]].filter(x => x[0]).map(x => x.join(" "));
+const scanBits = did => [[did.na, "added"], [did.nu, "updated"], [did.nt, did.nt === 1 ? "timeline change" : "timeline changes"], [did.ns, did.ns === 1 ? "secret added" : "secrets added"], [did.us, did.us === 1 ? "secret updated" : "secrets updated"], [did.nw, did.nw === 1 ? "beat written" : "beats written"], [did.nr, did.nr === 1 ? "thread resolved" : "threads resolved"], [did.no, did.no === 1 ? "new thread" : "new threads"], [did.st, did.st === 1 ? "character status set" : "character statuses set"], [did.vw, did.vw === 1 ? "character view set" : "character views set"], [did.lf, did.lf === 1 ? "life change" : "life changes"], [did.ck, "chapter time set"], [did.on, "set to Always"], [did.off, "set to only when mentioned"]].filter(x => x[0]).map(x => x.join(" "));
 async function suggestBible(f, c, opt = {}) {
   const key = S.settings.key.trim();
   if (!key) return needKey();
@@ -2848,11 +3163,12 @@ async function runHist(f, chs, model, key) {
   return { job, failed, err, stopped, left: list.length - histRead(f, job).length };
 }
 // What an item builds on: the same secret, thread or entry as an earlier one.
-const histDep = it => it.secret ? "s:" + (it.sx ? it.sx.id : it.nid) : it.out ? "o:" + (it.ox ? it.ox.id : it.nid) : it.status || it.bond || it.clock ? "" : "b:" + nkey(it.name);
-const histMakes = it => it.secret ? !it.sx : it.out ? !it.ox : !it.status && !it.bond && !it.clock && it.action === "add";
+const histDep = it => it.secret ? "s:" + (it.sx ? it.sx.id : it.nid) : it.out ? "o:" + (it.ox ? it.ox.id : it.nid) : it.status || it.bond || it.clock || it.life ? "" : "b:" + nkey(it.name);
+const histMakes = it => it.secret ? !it.sx : it.out ? !it.ox : !it.status && !it.bond && !it.clock && !it.life && it.action === "add";
 function histLine(it) {
   if (it.clock) return ["Story clock", it.name, clkItemTxt(it.clk)];
   if (it.bond) return [it.ask ? (it.turn ? "New turning point" : "Refines the current view") : "How they see each other", it.name, bdText(it.w)];
+  if (it.life) return ["Life and death", it.name, LIFE_L[it.st] + (it.only ? ", this chapter only" : "") + (it.note ? ": " + it.note : "")];
   if (it.status) return ["Status", it.name, stText(it.w)];
   if (it.out) return [it.ox ? (it.ox.kind === "beat" ? "Beat written" : "Thread resolved") : "New thread", it.text, ""];
   if (it.secret) return [it.sx ? (it.learned.length ? "Secret learned" : "Secret update") : "New secret", it.text, [it.own ? "Whose: " + it.own : "", it.learned.length ? "Finds out here: " + it.learned.join(", ") : "", it.knew.length ? "Already knew: " + it.knew.join(", ") : "", (it.bel || []).map(b => belText(b, b.name).replace(/[.]$/, "")).join(". "), it.told ? "The reader finds out here" : "", it.clues && it.clues.length ? "Clues: " + it.clues.map(k => k.text).join("; ") : ""].filter(Boolean).join(". ")];
@@ -3206,7 +3522,7 @@ function findEntry(list, name) {
   const k = nkey(name); if (!k) return null;
   const ex = list.find(e => nkey(e.name) === k); if (ex) return ex;
   if (REL.test(k)) return null;
-  const al = list.filter(e => String(e.aliases || "").split(",").some(a => nkey(a) === k)); return al.length === 1 ? al[0] : null;   // a name two entries share, such as a family name, is neither of them
+  const al = list.filter(e => String(e.aliases || "").split(",").concat(oldNames(e)).some(a => nkey(a) === k)); return al.length === 1 ? al[0] : null;   // a name two entries share, such as a family name, is neither of them
 }
 /* Names that more than one character answers to: an alias two of them share, or a family name. Matching sends every one of them; nothing else takes the name alone as one of them.
    Returns [[name, [entries]]]. */
@@ -3399,7 +3715,7 @@ function bibleForPrompt(draft, blind) {
   let used = 0; const lines = [], names = [];
   for (const e of draft) {
     if (!(e.name || e.text)) continue;
-    const full = e.text || "", t = full.length > 900 ? full.slice(0, 900) + "\u2026" : full, line = `[${e.type}] ${e.name}${e.aliases ? " (aliases: " + e.aliases + ")" : ""}: ${t}`;
+    const full = e.text || "", t = full.length > 900 ? full.slice(0, 900) + "\u2026" : full, line = `[${e.type}] ${e.name}${entMeta(e, "aliases")}: ${t}`;
     if (used + line.length <= 24000) { lines.push(line); used += line.length; if (full.length > 900) blind.add(e); } else { names.push(e.name); blind.add(e); }
   }
   return lines.join("\n") + (names.length ? "\n\nOTHER EXISTING ENTRIES (names only; do not add duplicates): " + names.join(", ") : "");
@@ -4281,14 +4597,19 @@ function normalize(d) {
   if (bNano !== (cur.prov === "nano")) ["models", "model", "chatModel"].forEach(k => { d.settings[k] = cur[k]; });   // the backup's model IDs belong to the other provider
   if (cur.prov === "nano") d.settings.prov = "nano"; else delete d.settings.prov;
   if (cur.stash) d.settings.stash = cur.stash; else delete d.settings.stash;
-  d.library = (Array.isArray(d.library) ? d.library : []).filter(x => x && typeof x.name === "string" && typeof x.text === "string").map(x => ({ id: x.id || uid(), type: TYPES.includes(x.type) ? x.type : "lore", name: x.name, aliases: String(x.aliases || ""), pin: !!x.pin, cs: !!x.cs, text: x.text, ...(voClean(x.voice) ? { voice: voClean(x.voice) } : {}), from: String(x.from || ""), at: +x.at || 0 }));
+  d.library = (Array.isArray(d.library) ? d.library : []).filter(x => x && typeof x.name === "string" && typeof x.text === "string").map(x => ({ id: x.id || uid(), type: TYPES.includes(x.type) ? x.type : "lore", name: x.name, aliases: String(x.aliases || ""), pin: !!x.pin, cs: !!x.cs, text: x.text, ...(voClean(x.voice) ? { voice: voClean(x.voice) } : {}), ...proOf(x), from: String(x.from || ""), at: +x.at || 0 }));
   const ids = new Set();
   d.fics.forEach(f => {
     f.id = f.id || uid(); f.title = f.title || "Untitled"; f.premise = f.premise || ""; f.style = f.style || "";
     f.bible = Array.isArray(f.bible) ? f.bible : []; f.chat = Array.isArray(f.chat) ? f.chat : []; f.chapters = Array.isArray(f.chapters) ? f.chapters : [];
     f.bible = f.bible.filter(e => e && typeof e === "object");
     f.bible.forEach(e => {
-      e.id = e.id || uid(); e.cs = !!e.cs; e.pin = !!e.pin; ["name", "aliases", "text"].forEach(k => { e[k] = Array.isArray(e[k]) ? e[k].join(", ") : String(e[k] ?? ""); }); { const v = voClean(e.voice); if (v) e.voice = v; else delete e.voice; }
+      e.id = e.id || uid(); e.cs = !!e.cs; e.pin = !!e.pin; PRO_F.forEach(k => { const v = typeof e[k] === "string" ? e[k].trim().slice(0, 60) : ""; if (v) e[k] = v; else delete e[k]; });
+      LOOK_F.forEach(k => { if (typeof e[k] === "string" && e[k].trim()) e[k] = e[k].trim().slice(0, 600); else delete e[k]; }); trClean(e);
+      { const v2 = (Array.isArray(e.lkv) ? e.lkv : []).filter(v => v && typeof v.ch === "string" && v.ch).map(v => ({ id: String(v.id || uid()), ch: v.ch, ...Object.fromEntries(LOOK_F.map(k => [k, typeof v[k] === "string" ? v[k].trim().slice(0, 600) : ""]).filter(([, x]) => x)), ...(v.only ? { only: true } : {}) })); if (v2.length) e.lkv = v2; else delete e.lkv; }
+      if (!LIFE_ST.includes(e.lb) || e.lb === "alive") delete e.lb; if (typeof e.ln === "string" && e.ln.trim()) e.ln = e.ln.trim().slice(0, 200); else delete e.ln;
+      { const lv = (Array.isArray(e.lv) ? e.lv : []).filter(v => v && typeof v.ch === "string" && v.ch && LIFE_ST.includes(v.st)).map(v => ({ id: String(v.id || uid()), ch: v.ch, st: v.st, ...(typeof v.note === "string" && v.note.trim() ? { note: v.note.trim().slice(0, 200) } : {}), ...(v.only ? { only: true } : {}) })); if (lv.length) e.lv = lv; else delete e.lv; }
+      { const pv = (Array.isArray(e.pv) ? e.pv : []).filter(v => v && typeof v.ch === "string" && v.ch).map(v => ({ id: String(v.id || uid()), ch: v.ch, ...Object.fromEntries(PRO_F.map(k => [k, typeof v[k] === "string" ? v[k].trim().slice(0, 60) : ""]).filter(([, x]) => x)) })); if (pv.length) e.pv = pv; else delete e.pv; } ["name", "aliases", "text"].forEach(k => { e[k] = Array.isArray(e[k]) ? e[k].join(", ") : String(e[k] ?? ""); }); { const v = voClean(e.voice); if (v) e.voice = v; else delete e.voice; }
       if (typeof e.from !== "string" || !e.from) delete e.from;
       { const v = e.from && cleanEv(e.fev); if (v) e.fev = v; else delete e.fev; }
       const v = (Array.isArray(e.vers) ? e.vers : []).filter(x => x && typeof x.text === "string" && typeof x.ch === "string").map(x => ({ id: String(x.id || uid()), ch: x.ch, text: x.text, ...(x.only ? { only: true } : {}), ...(cleanEv(x.ev) ? { ev: cleanEv(x.ev) } : {}) }));
@@ -4300,7 +4621,7 @@ function normalize(d) {
         who: (Array.isArray(x.who) ? x.who : []).filter(w => w && typeof w.name === "string").map(w => ({ name: w.name, ch: typeof w.ch === "string" ? w.ch : "", ...(typeof w.e === "string" ? { e: w.e } : {}), ...(cleanEv(w.ev) ? { ev: cleanEv(w.ev) } : {}) })),
         ...(x.rd && typeof x.rd === "object" ? { rd: x.rd.hid ? { hid: true } : { ch: typeof x.rd.ch === "string" ? x.rd.ch : "", ...(x.rd.ch && cleanEv(x.rd.ev) ? { ev: cleanEv(x.rd.ev) } : {}) } } : {}), ...(x.rdOk ? { rdOk: true } : {}),
         ...(a => a.length ? { clues: a } : {})((Array.isArray(x.clues) ? x.clues : []).filter(c => c && typeof c.text === "string").map(c => ({ id: String(c.id || uid()), text: c.text, ch: typeof c.ch === "string" ? c.ch : "", ...(c.ch && cleanEv(c.ev) ? { ev: cleanEv(c.ev) } : {}) }))),
-        ...(b => b.length ? { bel: b } : {})((Array.isArray(x.bel) ? x.bel : []).filter(w => w && typeof w.name === "string" && w.name).map(w => ({ id: String(w.id || uid()), name: w.name, ch: typeof w.ch === "string" ? w.ch : "", kind: w.kind === "wrong" ? "wrong" : "sus", text: String(w.text || ""), ...(typeof w.e === "string" ? { e: w.e } : {}), ...(w.ch && cleanEv(w.ev) ? { ev: cleanEv(w.ev) } : {}) }))) }));
+        ...(b => b.length ? { bel: b } : {})((Array.isArray(x.bel) ? x.bel : []).filter(w => w && typeof w.name === "string" && w.name).map(w => ({ id: String(w.id || uid()), name: w.name, ch: typeof w.ch === "string" ? w.ch : "", kind: w.kind === "none" ? "none" : w.kind === "wrong" ? "wrong" : "sus", text: String(w.text || ""), ...(typeof w.e === "string" ? { e: w.e } : {}), ...(w.ch && cleanEv(w.ev) ? { ev: cleanEv(w.ev) } : {}) }))) }));
       if (a.length) f.secrets = a; else delete f.secrets; }
     { const who = w => w && typeof w === "object" && typeof w.name === "string" && w.name ? { name: w.name, ...(typeof w.e === "string" ? { e: w.e } : {}) } : null;
       const a = (Array.isArray(f.bonds) ? f.bonds : []).filter(x => x && who(x.a) && who(x.b)).map(x => ({ id: String(x.id || uid()), a: who(x.a), b: who(x.b), steps: (Array.isArray(x.steps) ? x.steps : []).filter(s => s && typeof s === "object").map(s => ({ id: String(s.id || uid()), ch: typeof s.ch === "string" ? s.ch : "", feel: String(s.feel || ""), show: String(s.show || ""), call: String(s.call || ""), ...(typeof s.lab === "string" && s.lab.trim() ? { lab: s.lab.trim().slice(0, 60) } : {}), ...(s.ch && cleanEv(s.ev) ? { ev: cleanEv(s.ev) } : {}) })) }));
@@ -4347,8 +4668,9 @@ function plurals(t) {
   if (/ves$/i.test(w)) o.push(w.slice(0, -3) + "f"); if (/ies$/i.test(w) && w.length > 4) o.push(w.slice(0, -3) + "y"); if (/(s|x|z|ch|sh)es$/i.test(w)) o.push(w.slice(0, -2)); if (/[^su]s$/i.test(w) && w.length > 3) o.push(w.slice(0, -1));
   return o.filter(x => x.length > 2).map(x => h + x);
 }
+const oldNames = e => e && e.type === "character" ? [...new Set([e.oname, ...(e.pv || []).map(v => v.oname)].filter(Boolean).map(x => x.trim()))] : [];
 function nameTerms(e, count, rel) {
-  const cs = !!e.cs, low = [], cap = [], add = t => { t = straight(t).trim(); if (!cs) t = t.toLowerCase(); if (t && !low.includes(t)) low.push(t); }, base = [e.name, ...(e.aliases || "").split(",").filter(a => !REL.test(a.trim()) || (rel && rel.has(nkey(a))))].map(t => straight(t).trim()).filter(Boolean), capOnly = t => e.type === "character" && !cs && t !== e.name && /^\p{Lu}[\p{Ll}'’-]+$/u.test(t);
+  const cs = !!e.cs, low = [], cap = [], add = t => { t = straight(t).trim(); if (!cs) t = t.toLowerCase(); if (t && !low.includes(t)) low.push(t); }, base = [e.name, ...oldNames(e), ...(e.aliases || "").split(",").filter(a => !REL.test(a.trim()) || (rel && rel.has(nkey(a))))].map(t => straight(t).trim()).filter(Boolean), capOnly = t => e.type === "character" && !cs && t !== e.name && /^\p{Lu}[\p{Ll}'’-]+$/u.test(t);
   base.forEach(t => { if (capOnly(t)) { [t, t.toUpperCase()].forEach(x => { if (!cap.includes(x)) cap.push(x); }); } else add(t); });
   const part = w => { if (w.length < 2 || STOP.has(w.toLowerCase()) || PART_NO.has(w.toLowerCase()) || low.includes(cs ? w : w.toLowerCase())) return; [w[0].toUpperCase() + w.slice(1), w.toUpperCase()].forEach(x => { if (!cap.includes(x)) cap.push(x); }); };
   if (e.type === "character") { const { ws, titled } = nameParts(e.name); if (ws.length) { part(ws[0]); const l = ws[ws.length - 1]; if (ws.length > 1 && !(count && count.own && count.own.has(l.toLowerCase()) && !count.own.get(l.toLowerCase()).includes(e))) part(l);   /* a family name two characters share sends both: one too many is safer than missing the one in the scene */ } }
@@ -4373,7 +4695,7 @@ function relOk(f, e, pov) {
 function entMatcher(f, pov) {
   const count = new Map(), memo = new Map(); f.bible.forEach(e => { if (e.type === "character") new Set(nameParts(e.name).ws.map(w => w.toLowerCase())).forEach(w => count.set(w, (count.get(w) || 0) + 1)); });
   count.own = aliasOwners(f);
-  const of = e => { const k = e.type + "|" + !!e.cs + "|" + e.name + "|" + (e.aliases || ""); let t = memo.get(k); if (!t) memo.set(k, t = nameTerms(e, count, relOk(f, e, pov))); return t; };
+  const of = e => { const k = e.type + "|" + !!e.cs + "|" + e.name + "|" + (e.aliases || "") + "|" + oldNames(e).join(","); let t = memo.get(k); if (!t) memo.set(k, t = nameTerms(e, count, relOk(f, e, pov))); return t; };
   const rks = h => h.rk || (h.rk = new Set((h.raw.match(/\p{Lu}[\p{L}\p{M}]+/gu) || []).filter(w => w !== w.toUpperCase()).map(romaKey)));
   const m = (e, h) => { const t = of(e), cs = !!e.cs; return t.low.some(x => has(cs ? h.raw : h.low, x, cs)) || t.cap.some(x => isShout(x) ? shout(h.raw, x) : has(h.raw, x, true)) || (t.rk.length > 0 && t.rk.some(x => rks(h).has(x))) || (!cs && !!h.notes && t.cap.some(x => has(h.notes, x.toLowerCase()))); };
   // How often, for choosing what to send when not everything fits.
@@ -4422,7 +4744,10 @@ function buildContext(f, c, extra, chat, all, span) {
      extra is the author's instruction, except in an edit, where it is mostly the passage itself. */
   const edit = !!span && span[0] !== span[1], body = !span ? c.text.slice(-6000) : c.text.slice(Math.max(0, span[0] - (edit ? 3000 : 6000)), span[1] + 1500);
   const prevEnd = idx > 0 && !isBack(f, idx) && (!edit || span[0] < 2500) ? f.chapters[idx - 1].text.slice(-2500) : "", notes = [c.must || "", edit ? "" : c.next, edit ? "" : plHay(c)].join(" ");
-  const scene = sceneBack(c.text, span ? span[0] : c.text.length), isIn = entMatcher(f, segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov)).filter(Boolean)), hay = mkHay([body, scene, prevEnd, extra, notes, edit ? "" : c.summary + " " + (isBack(f, idx) ? "" : lastSum)].join("\n"), (edit ? "" : extra + " ") + notes);
+  const povE = segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov)).filter(Boolean), scene = sceneBack(c.text, span ? span[0] : c.text.length), isIn0 = entMatcher(f);
+  // Family words ("my sister") go by who says them: see relHits.
+  let relHit = null; const isIn = Object.assign((e, h) => isIn0(e, h) || (h === hay && (relHit || (relHit = relHits(f, body + "\n" + scene, [extra, notes].join("\n"), povE))).has(e)), { count: isIn0.count });
+  const hay = mkHay([body, scene, prevEnd, extra, notes, edit ? "" : c.summary + " " + (isBack(f, idx) ? "" : lastSum)].join("\n"), (edit ? "" : extra + " ") + notes);
   const povs = segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov) || { name: x.v.pov.name }), isPov = e => povs.some(pov => e.id ? e.id === pov.id : nkey(e.name) === nkey(pov.name));   // the point-of-view character is always in the scene, even when the text only says "I"
   const need = [], hit = [], held = [], at = idx < 0 || all ? 1e9 : idx;
   const bib = f.bible.filter(e => { if (!entHeld(f, e, at)) return true; held.push(e.name || "(unnamed)"); return false; }).map(e => e.vers && e.vers.length ? { ...e, text: entText(f, e, at) } : e);
@@ -4458,7 +4783,7 @@ function buildContext(f, c, extra, chat, all, span) {
     chat ? "THE AUTHOR'S BIBLE TABS: the notes below come from the author's app, so you can read them. The author may call them by their tab names: Entries = STORY BIBLE, Secrets = SECRETS, Bonds = HOW THEY SEE EACH OTHER, Status = WHERE EVERYONE IS, Story = STORY CLOCK and STORY OUTLINE or OPEN PLOT THREADS. Naming Secrets, Bonds, Status, or the outline or story clock in a message sends that tab in full; otherwise only what fits this chapter and the message is included. So if something is missing, say it wasn't sent with this message, not that it doesn't exist or that you can't read the tab. You can't change the tabs yourself." : "Output only story text unless asked otherwise."
   ].filter(Boolean).join("\n\n");
   const askStory = chat && asksTab(extra, STORY_ASK), plan = askStory ? outlineAll(f) : outlineBlock(f, at), inText = e => isPov(e) || (!skip.has(e.id) && isIn(e, hay)), sec = chat && asksTab(extra, SEC_ASK) ? secretsAll(f) : secretsBlock(f, at, inText, segs.length > 1 ? segs.some(x => x.v.omni) && "mix" : segs[0].v.omni), stat = chat && asksTab(extra, ST_ASK) ? statusAll(f) : statusBlock(f, at, inText), bonds = chat && asksTab(extra, BD_ASK) ? bondsAll(f) : bondsBlock(f, at, inText, segs.length === 1 && segs[0].v.pov, segs.length > 1 ? "mix" : segs[0].v.omni), clock = askStory ? clockAll(f) : clockBlock(f, at), voice = voiceBlock(bib, inText);
-  const sysB = [povBlock(f, c, segs), clock, plan.text, sec.text, bonds.text, voice.text, stat.text, picked.length ? `STORY BIBLE (sent for anyone named nearby, including people who are only talked about, remembered or written to. Being listed does not put them in the scene: the text decides who is there.)\n${picked.map(e => `[${e.type}] ${e.name}${e.type === "character" && (e.aliases || "").trim() ? ` (also called: ${e.aliases.trim()})` : ""}: ${trimmed.get(e) || e.text}`).join("\n")}` : ""].filter(Boolean).join("\n\n"), system = sysB ? sysA + "\n\n" + sysB : sysA;
+  const sysB = [povBlock(f, c, segs), clock, plan.text, sec.text, bonds.text, voice.text, stat.text, picked.length ? `STORY BIBLE (sent for anyone named nearby, including people who are only talked about, remembered or written to. Being listed does not put them in the scene: the text decides who is there.)\n${picked.map(e => `[${e.type}] ${e.name}${e.type === "character" ? entMeta(e, "also called", f, at < 1e9 ? at : undefined) : ""}: ${trimmed.get(e) || e.text}${e.type === "character" ? trLines(f, e, at < 1e9 ? at : f.chapters.length) : ""}`).join("\n")}${proRule(picked, f, at < 1e9 ? at : -1) ? "\n" + proRule(picked, f, at < 1e9 ? at : -1) : ""}${at < 1e9 && picked.some(e => e.type === "character" && lifeText(f, e, at)) ? "\n" + LIFE_RULE : ""}${picked.some(e => e.type === "character" && lookText(f, e, at < 1e9 ? at : f.chapters.length)) ? "\n" + LOOK_RULE : ""}${picked.some(e => e.type === "character" && trText(f, e, "age", at < 1e9 ? at : f.chapters.length)) ? "\n" + AGE_RULE : ""}${picked.some(e => e.type === "character" && trText(f, e, "faith", at < 1e9 ? at : f.chapters.length)) ? "\n" + FAITH_RULE : ""}` : ""].filter(Boolean).join("\n\n"), system = sysB ? sysA + "\n\n" + sysB : sysA;
   return { left: left.map(e => ({ id: e.id, name: e.name || "(unnamed)" })), matched: picked.filter(e => !need.includes(e)).map(e => ({ id: e.id, name: e.name || "(unnamed)" })), always: need.map(e => e.name || "(unnamed)"), held, short: [...trimmed.keys()].map(e => e.name || "(unnamed)"), sec, stat, bonds, voice, clock: idx < 0 ? "" : clkShort(f, idx), pov: povName(f, segs[segs.length - 1].v), povHere: !!(c.povs && c.povs.length), povLost: povLost(c), plan: plan.items, planCut: plan.cut, nstale: before.filter(sumStale).length, system, sysA, sysB, dropped, droppedNames, used, cap: BIBLE_CAP, idle: bib.filter(e => (e.name || e.text) && !need.includes(e) && !hit.includes(e)).map(e => e.name || "(unnamed)"), unsum, names: picked.map(e => e.name || "(unnamed)"), nsum: before.filter(x => x.summary.trim()).length, nsrc: useSrc ? srcOn.length : 0, srcTok: estTok(srcBlock) };
 }
 
@@ -5834,7 +6159,7 @@ function statusBlock(f, idx, inText) {
   const all = idx >= f.chapters.length, last = all ? f.chapters.length - 1 : idx - 1, lines = [], names = [], from = new Set(), rows = clockRows(f); let used = 0;
   if (!all && isBack(f, idx)) return { names, cut: 0, stale: 0, text: "" };   // these records are from later than a flashback
   let cut = 0; const all0 = [...statusAt(f, last).values()].map(({ w, i }, n) => {
-    const t = stText(w), e = kEnt(f, w); if (!t || !inText(e || { name: w.name, type: "character" })) return null;
+    const t = stText(w), e = kEnt(f, w); if (!t || !inText(e || { name: w.name, type: "character" }) || (!all && lifeOff(f, e, idx))) return null;
     return { w, i, n, line: `- ${kName(f, w)}: ${t}${(a => a.length ? ` (${a.join(", ")})` : "")([i < last && `last recorded at the end of chapter ${i + 1}`, (t => t && t + " before this chapter opens")(clkSince(f, i, idx, rows))].filter(Boolean))}` };
   }).filter(Boolean);
   // Too many to fit: the most recently recorded ones stay.
@@ -6113,9 +6438,9 @@ const findKnower = (f, x, name) => { const e = findChar(f, name); return x.who.f
 function knowState(f, w, idx, ord) { if (!w.ch) return "knows"; const i = chIdx(f, w.ch); return i === idx ? "learns" : isPast(f, i, idx, ord) ? "knows" : "no"; }
 /* Suspicions and false beliefs: x.bel = [{id, e, name, ch, kind: "sus" | "wrong", text, ev}], from chapter ch ("" = from the start) until that
    character's next one, or until they find out (x.who), which always wins. A false belief needs a text; a suspicion can do without. */
-const BEL_K = { sus: "Suspects it", wrong: "Has it wrong" };
+const BEL_K = { sus: "Suspects it", wrong: "Has it wrong", none: "No longer sure" };   // none: drops a suspicion or a false belief without learning the truth
 const belHas = b => b.kind !== "wrong" || !!(b.text || "").trim();
-const belText = (b, n) => { const t = (b.text || "").trim().replace(/\s*\n\s*/g, " ").replace(/[.]+$/, ""); return b.kind === "wrong" ? `${n} has it wrong and believes: ${t}.` : `${n} suspects it but is not sure${t ? ` (${t})` : ""}.`; };
+const belText = (b, n) => { const t = (b.text || "").trim().replace(/\s*\n\s*/g, " ").replace(/[.]+$/, ""); return b.kind === "wrong" ? `${n} has it wrong and believes: ${t}.` : b.kind === "none" ? `${n} is no longer sure either way: they neither suspect the truth nor hold on to the old belief${t ? ` (${t})` : ""}. They may still wonder, but do not act on it.` : `${n} suspects it but is not sure${t ? ` (${t})` : ""}.`; };
 // Everyone with a suspicion or false belief that counts around chapter idx. was = held as it opens, here = taken up during it, now = the latest.
 function belAt(f, x, idx, ord) {
   const m = new Map();
@@ -6124,7 +6449,7 @@ function belAt(f, x, idx, ord) {
     const k = stKey(f, b), r = m.get(k) || { w: b, name: kName(f, b), was: null, wi: -2, here: null }; m.set(k, r);
     if (i === idx) r.here = b; else if (i >= r.wi) { r.was = b; r.wi = i; }
   });
-  return [...m.entries()].filter(([k]) => !x.who.some(w => stKey(f, w) === k && knowState(f, w, idx, ord) === "knows")).map(([, r]) => ({ ...r, now: r.here || r.was }));
+  return [...m.entries()].filter(([k]) => !x.who.some(w => stKey(f, w) === k && knowState(f, w, idx, ord) === "knows")).map(([, r]) => ({ ...r, now: r.here || r.was })).filter(r => !(r.now.kind === "none" && !(r.here && r.was && r.was.kind !== "none") && !(x.bel || []).some(b => b !== r.now && stKey(f, b) === stKey(f, r.w) && b.kind !== "none" && (b.ch ? chIdx(f, b.ch) : -1) < (r.now.ch ? chIdx(f, r.now.ch) : -1))));
 }
 const belLine = r => r.was && r.here ? `As this chapter opens, ${belText(r.was, r.name)} This changes during this chapter: ${belText(r.here, r.name)}` : belText(r.now, r.name) + (r.here && r.here.ch ? " (From a point in this chapter on.)" : "");
 function putBel(f, x, name, ch, kind, text, q) {
@@ -6235,7 +6560,7 @@ function secretsBlock(f, idx, inText, omni) {
     const own = secOwner(x) ? kName(f, x.own) : "", told = new Set(by.knows.concat(by.learns).map(nkey)), not = chars.map(e => e.name).filter(n => !told.has(nkey(n)));
     const line = "- " + t + (/[.!?]$/.test(t) ? "" : ".") + (own ? ` This is ${own}'s secret.` : "") + (by.knows.length ? ` Knows: ${by.knows.join(", ")}.` : by.learns.length ? "" : secUnset(x) ? " The author has not noted who knows. Show no one knowing it, but do not write whoever it is about as unaware of it." : ` No character knows${own ? `, not even ${own}` : ""}.`)
       + (by.learns.length ? ` Finds out during this chapter: ${by.learns.join(", ")} (they do not know until the moment it happens in the text).` : "")
-      + (by.knows.length || by.learns.length ? " No one else knows" + (not.length ? ", including " + not.join(", ") : "") + "." : "") + bel.map(r => " " + belLine(r) + (by.learns.some(n => nkey(n) === nkey(r.name)) ? ` ${r.name} ${r.now.kind === "wrong" ? "keeps believing this" : "only suspects"} until the moment they find out the truth in this chapter.` : "")).join("") + readerLine(rd);
+      + (by.knows.length || by.learns.length ? " No one else knows" + (not.length ? ", including " + not.join(", ") : "") + "." : "") + bel.map(r => " " + belLine(r) + (by.learns.some(n => nkey(n) === nkey(r.name)) ? ` ${r.name} ${r.now.kind === "wrong" ? "keeps believing this" : r.now.kind === "none" ? "stays unsure" : "only suspects"} until the moment they find out the truth in this chapter.` : "")).join("") + readerLine(rd);
     if (used + line.length > SEC_CAP) { cut++; return; }
     if (rd) anyRd = true; if (bel.some(r => r.now && r.now.kind === "sus")) anySus = true; if (rd && rd.st === "learns" && noSetup(f, x)) bare.push(t);
     used += line.length; lines.push(line); items.push(t);
@@ -6253,7 +6578,7 @@ function drawSecretsNow(f) {
       const b = document.createElement("button"); b.type = "button"; b.className = "brow";
       const by = { knows: [], learns: [], no: [] }; x.who.forEach(w => by[knowState(f, w, idx)].push(kName(f, w)));
       const bad = staleLinks(f).some(l => l.sec === x), later = chIdx(f, x.from) > idx;
-      b.innerHTML = `<span class="bmain"><span class="bn">${esc(x.text.replace(/\s+/g, " ").trim() || "No text yet")}</span><span class="bp">${esc((by.knows.length ? "Knows: " + by.knows.join(", ") : secUnset(x) ? "Who knows isn\u2019t set" : "No one knows") + (by.learns.length ? " \u00b7 Finds out here: " + by.learns.join(", ") : "") + (by.no.length ? " \u00b7 Later: " + by.no.join(", ") : ""))}</span>${(b2 => b2.length ? `<span class="bp">${esc(["sus", "wrong"].map(k => [k, b2.filter(r => r.now.kind === k).map(r => r.name)]).filter(y => y[1].length).map(([k, a]) => (k === "sus" ? "Suspects: " : "Has it wrong: ") + a.join(", ")).join(" \u00b7 "))}</span>` : "")(belAt(f, x, idx))}${(a => a.length ? `<span class="bp">${esc("Later: " + a.map(b => `${kName(f, b)} ${b.kind === "wrong" ? "gets it wrong" : "suspects"} (ch. ${chIdx(f, b.ch) + 1})`).join(", "))}</span>` : "")((x.bel || []).filter(b => belHas(b) && b.ch && chIdx(f, b.ch) > idx))}${(r => r ? `<span class="bp">${esc("Reader: " + rdShort(r) + (n => n ? ` \u00b7 ${n} clue${n === 1 ? "" : "s"}` : "")((x.clues || []).filter(c => c.text.trim() && chIdx(f, c.ch) > -1).length))}</span>` : "")(readerAt(f, x, idx))}</span>${bad || later || noSetup(f, x) || secUnset(x) ? `<span class="bside">${secUnset(x) ? '<span class="bt warn">whose?</span>' : ""}${noSetup(f, x) ? '<span class="bt warn">no setup</span>' : ""}${bad ? '<span class="bt warn">check</span>' : ""}${later ? '<span class="bt">later</span>' : ""}</span>` : ""}`;
+      b.innerHTML = `<span class="bmain"><span class="bn">${esc(x.text.replace(/\s+/g, " ").trim() || "No text yet")}</span><span class="bp">${esc((by.knows.length ? "Knows: " + by.knows.join(", ") : secUnset(x) ? "Who knows isn\u2019t set" : "No one knows") + (by.learns.length ? " \u00b7 Finds out here: " + by.learns.join(", ") : "") + (by.no.length ? " \u00b7 Later: " + by.no.join(", ") : ""))}</span>${(b2 => b2.length ? `<span class="bp">${esc(["sus", "wrong", "none"].map(k => [k, b2.filter(r => r.now.kind === k).map(r => r.name)]).filter(y => y[1].length).map(([k, a]) => ({ sus: "Suspects: ", wrong: "Has it wrong: ", none: "No longer sure: " })[k] + a.join(", ")).join(" \u00b7 "))}</span>` : "")(belAt(f, x, idx))}${(a => a.length ? `<span class="bp">${esc("Later: " + a.map(b => `${kName(f, b)} ${b.kind === "wrong" ? "gets it wrong" : b.kind === "none" ? "stops being sure" : "suspects"} (ch. ${chIdx(f, b.ch) + 1})`).join(", "))}</span>` : "")((x.bel || []).filter(b => belHas(b) && b.ch && chIdx(f, b.ch) > idx))}${(r => r ? `<span class="bp">${esc("Reader: " + rdShort(r) + (n => n ? ` \u00b7 ${n} clue${n === 1 ? "" : "s"}` : "")((x.clues || []).filter(c => c.text.trim() && chIdx(f, c.ch) > -1).length))}</span>` : "")(readerAt(f, x, idx))}</span>${bad || later || noSetup(f, x) || secUnset(x) ? `<span class="bside">${secUnset(x) ? '<span class="bt warn">whose?</span>' : ""}${noSetup(f, x) ? '<span class="bt warn">no setup</span>' : ""}${bad ? '<span class="bt warn">check</span>' : ""}${later ? '<span class="bt">later</span>' : ""}</span>` : ""}`;
       b.onclick = () => { secOpenId = x.id; drawSecrets(f); const ed = box.querySelector(".item"); if (ed) ed.scrollIntoView({ block: "nearest" }); };
       box.appendChild(b); return;
     }
@@ -6345,7 +6670,7 @@ function secretsAll(f) {
     const rd = x.rd || {}, t = one(x.text);
     return "- " + t + (/[.!?]$/.test(t) ? "" : ".") + (secOwner(x) ? ` ${kName(f, x.own)}'s secret.` : "") + (x.from ? ` True ${tabCh(f, x.from)}.` : "")
       + (x.who.length ? ` Who knows: ${x.who.map(w => `${kName(f, w)} (${tabCh(f, w.ch)})`).join(", ")}.` : secUnset(x) ? " Who knows: not noted yet." : " Who knows: no one.")
-      + (x.bel || []).filter(belHas).map(b => ` ${kName(f, b)} ${b.kind === "wrong" ? "has it wrong" : b.kind === "sus" ? "suspects it" : "stops suspecting or getting it wrong"} (${tabCh(f, b.ch)})${one(b.text) ? ": " + one(b.text).replace(/[.]+$/, "") : ""}.`).join("")
+      + (x.bel || []).filter(belHas).map(b => ` ${kName(f, b)} ${b.kind === "wrong" ? "has it wrong" : b.kind === "sus" ? "suspects it" : "is no longer sure either way"} (${tabCh(f, b.ch)})${one(b.text) ? ": " + one(b.text).replace(/[.]+$/, "") : ""}.`).join("")
       + (rd.hid ? " The reader: kept hidden, no reveal planned yet." : rd.ch ? ` The reader finds out: ${tabCh(f, rd.ch).replace("from ", "in ")}.` : rd.ch === "" ? " The reader knows from the start." : " When the reader finds out: not set.")
       + ((x.clues || []).filter(k => one(k.text)).length ? " Clues: " + x.clues.filter(k => one(k.text)).map(k => `${one(k.text).replace(/[.]+$/, "")} (${tabCh(f, k.ch, "chapter not set").replace("from ", "")})`).join("; ") + "." : "");
   }), { out, cut } = tabFit(rows);
@@ -6383,7 +6708,7 @@ function bondsAll(f) {
 function bondsBlock(f, idx, inText, pov, omni) {
   const names = [], lines = []; let used = 0, cut = 0; const inS = w => inText(kEnt(f, w) || { name: w.name, type: "character" }), pk = pov ? stKey(f, pov) : "";
   (f.bonds || []).forEach(x => {
-    const at = bondAt(f, x, idx); if (!(at.was || at.here) || stKey(f, x.a) === stKey(f, x.b) || !inS(x.a) || !inS(x.b)) return;
+    const at = bondAt(f, x, idx); if (!(at.was || at.here) || stKey(f, x.a) === stKey(f, x.b) || !inS(x.a) || !inS(x.b) || lifeOff(f, kEnt(f, x.a), idx)) return;
     const lab = pk && stKey(f, x.a) !== pk ? "Feels (private, and unknown to the narration)" : "Feels (private)", keep = s => s && !(s.call || "").trim() && bdCallBefore(f, x, s) ? { ...s, call: bdCallBefore(f, x, s) } : s;
     const was = keep(at.was), here = keep(at.here), later = at.later;
     const line = `- ${bdName(f, x)}. ` + (was && here ? `As this chapter opens: ${bdText(was, lab)} Changes during this chapter to: ${bdText(here, lab)} (keep the opening view until the moment it changes in the text)` : bdText(was || here, lab)) + (later ? " (More changes are planned for later chapters. Do not get there early.)" : "");
@@ -6473,6 +6798,22 @@ function bondItems(f, c, arr, quote) {
   }).filter(Boolean).slice(0, 8);
 }
 // A pair first seen in chapter 1 counts from the start of the story. Names are looked up again, since the scan may just have added the characters.
+const LIFE_CH = { dies: "dead", born: "alive", returns: "alive", believed_dead: "fakedead", believed_alive: "fakealive" };
+function lifeItems(f, c, arr, quote) {
+  const ix = f.chapters.indexOf(c), seen = new Set();
+  return arr.filter(x => x && x.action === "life" && typeof x.name === "string" && x.name.trim() && LIFE_CH[x.change]).map(x => {
+    const e = findChar(f, x.name), name = e ? e.name : x.name.trim(), st = LIFE_CH[x.change]; if (seen.has(nkey(name))) return null;
+    const at = e ? lifeAt(f, e, ix) : { now: { st: "alive" } }, cur = at.here || at.now; if (cur && cur.st === st) return null; seen.add(nkey(name));
+    const note = typeof x.note === "string" ? x.note.trim().slice(0, 200) : "";
+    return { life: true, action: "update", type: "life and death", name, st, note, only: x.only === true, text: "x", old: e ? lifeText(f, e, ix) || "alive" : "", quote: quote(x), reason: typeof x.reason === "string" ? x.reason.slice(0, 120) : "" };
+  }).filter(Boolean).slice(0, 6);
+}
+// Saves a life change for chapter c, replacing one already set for that chapter. The scan may just have added the character.
+function applyLife(f, c, it) {
+  const e = findChar(f, it.name); if (!e) return false;
+  const v = (e.lv || []).find(y => y.ch === c.id) || (e.lv = (e.lv || []).concat([{ id: uid(), ch: c.id }]), e.lv[e.lv.length - 1]);
+  v.st = it.st; if (it.note) v.note = it.note; else delete v.note; if (it.only) v.only = true; else delete v.only; return true;
+}
 function applyBond(f, c, it) {
   const a = mkWho(f, it.a.name), b = mkWho(f, it.b.name), x = bondFind(f, a, b), ix = f.chapters.indexOf(c), at = x ? bondAt(f, x, ix) : {};
   if (it.ask && !it.turn && at.was && !at.here) { const s = at.was; BD_F.forEach(([k]) => { s[k] = it.w[k] || ""; }); bdSetLab(s, it.w.lab); return; }   // refined in place: it keeps its chapter
@@ -6903,7 +7244,7 @@ async function bondSuggest(f, o = {}) {
   const who = pairs.get(box.pair) || null, note = String(box.note || "").trim(); if (!note && !f.chapters.some(c => c.text.trim())) return setStatus("Nothing is written yet. Say what you want instead.", "info");
   const list = (f.bonds || []).filter(x => !who || bdPair(f, x.a, x.b) === box.pair).flatMap(x => x.steps.filter(s => bdHas(s) && (!s.ch || chIdx(f, s.ch) > -1)).map(s => ({ x, s })));
   const now = list.map(({ x, s }, i) => `V${i + 1}: ${bdName(f, x)}, from ${s.ch ? "chapter " + (chIdx(f, s.ch) + 1) : "the start (0)"}: ${bdText(s)}`).join("\n").slice(0, 12000);
-  const ppl = f.bible.filter(e => e.type === "character" && e.name && (!who || who.some(w => kEnt(f, w) === e))).map(e => `- ${e.name}${e.aliases ? " (also: " + e.aliases + ")" : ""}: ${(e.text || "").replace(/\s+/g, " ").slice(0, who ? 1500 : 300)}`).join("\n").slice(0, 12000);
+  const ppl = f.bible.filter(e => e.type === "character" && e.name && (!who || who.some(w => kEnt(f, w) === e))).map(e => `- ${e.name}${entMeta(e, "also", f)}: ${(e.text || "").replace(/\s+/g, " ").slice(0, who ? 1500 : 300)}`).join("\n").slice(0, 12000);
   const sys = "You are a careful story editor who tracks how characters in a fanfiction see each other. Each direction is separate: A may trust B while B does not trust A.";
   const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CHARACTERS:\n${ppl || "(none listed)"}\n\nCURRENT VIEWS:\n${now || "(none yet)"}${sharedLine(f)}\n\nTHE STORY:\n${bondPassages(f, who)}\n\n${note ? "THE AUTHOR ASKS:\n" + note + "\n\n" : ""}TASK: Suggest changes to the views${who ? ` between ${kName(f, who[0])} and ${kName(f, who[1])}, in both directions, and no one else` : " for the pairs that matter most"}. ${note ? "Do what the author asks, even where it changes a current view or goes beyond what is written, and leave everything else alone." : "Go by what the chapters show. Add a view where one that matters is missing or a lasting change is not recorded, and correct one that the text contradicts. Keep each direction to one view plus real turning points, such as a fight, a betrayal or trust won: when something only adds detail, change the view that already holds instead of adding one. Where two views of the same pair say nearly the same thing, remove the later one and fold anything new into the earlier one. Never add a view that only repeats or rewords the one before it."} Return ONLY a JSON array, with no prose and no code fences. Each item has:
 - "id": the current view to change or remove, such as "V1", or "new"
@@ -7325,7 +7666,7 @@ function remapFic(f, sm) {
   f.ch = f.ch ? id(f.ch) : null;
   f.chat.forEach(x => { if (x.ch) x.ch = id(x.ch); });
   f.sources.forEach(s => { s.id = uid(); s.chs = s.chs.map(id); });
-  f.bible.forEach(e => { const n = uid(); m.set(e.id, n); e.id = n; if (e.from) e.from = id(e.from); (e.vers || []).forEach(v => { v.ch = id(v.ch); }); });
+  f.bible.forEach(e => { const n = uid(); m.set(e.id, n); e.id = n; if (e.from) e.from = id(e.from); (e.vers || []).forEach(v => { v.ch = id(v.ch); }); (e.pv || []).forEach(v => { v.id = uid(); v.ch = id(v.ch); }); (e.lv || []).forEach(v => { v.id = uid(); v.ch = id(v.ch); }); (e.lkv || []).forEach(v => { v.id = uid(); v.ch = id(v.ch); }); Object.values(e.tr || {}).forEach(t => (t.v || []).forEach(v => { v.id = uid(); v.ch = id(v.ch); })); });
   f.chapters.forEach(c => { if (c.skip) c.skip = c.skip.map(id); });
   (f.secrets || []).forEach(x => { x.id = uid(); if (x.from) x.from = id(x.from); if (x.own && x.own.e) x.own.e = id(x.own.e); x.who.forEach(w => { if (w.ch) w.ch = id(w.ch); if (w.e) w.e = id(w.e); }); if (x.rd && x.rd.ch) x.rd.ch = id(x.rd.ch); (x.clues || []).forEach(k => { k.id = uid(); if (k.ch) k.ch = id(k.ch); }); (x.bel || []).forEach(w => { w.id = uid(); if (w.ch) w.ch = id(w.ch); if (w.e) w.e = id(w.e); }); });
   f.chapters.forEach(c => (c.state || []).forEach(w => { if (w.e) w.e = id(w.e); }));
