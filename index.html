@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b4b0NQmZ1RSiZhax2QnsxJ2gMVnW/GJmxWYN+7at5zw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BVIK6nCCMuGTzbRlBLswbls7k09fQ5judVKmdMiDgb4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -103,6 +103,7 @@ main.wr{display:flex;flex-direction:column;padding-bottom:6px}
 main.wr .prose{flex:1 0 180px;min-height:180px;resize:none;width:calc(100% + 16px);margin-left:-8px;margin-right:-8px}
 .bar{position:sticky;bottom:0;margin-top:auto;display:flex;gap:10px;padding:8px 0 6px;background:var(--bg)}
 .bar .big{flex:1;padding:12px 16px;font-size:16px;border-radius:12px;min-height:48px}
+.cmd .bar>.g{flex-direction:column;gap:3px;padding:4px 7px;line-height:1}.cmd .bar>.g small{font-size:11px;letter-spacing:-.01em}
 .bar .g{min-width:52px;min-height:48px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center}
 .sec{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:10px 0;padding:0 14px}
 .sec>summary{white-space:nowrap;cursor:pointer;font-weight:600;font-size:16px;min-height:48px;padding:12px 0;list-style:none;display:flex;align-items:center;gap:8px}
@@ -131,10 +132,10 @@ main.wr .prose{flex:1 0 180px;min-height:180px;resize:none;width:calc(100% + 16p
 .pfl{margin:0 0 12px;padding-left:20px;line-height:1.5}.pfl li+li{margin-top:6px}.pfd{margin-top:10px;font-size:14px;line-height:1.5}
 .cxl{margin:4px 0 0;padding-left:20px;font-size:14px;color:var(--warn)}
 .cmd-tools{display:flex;align-items:center;gap:6px;width:100%;max-width:100%;min-width:0}
-.cmd-tools .ib{flex:0 0 auto}
+.cmd-tools .ib{flex:0 0 auto}.cmd-tools .ib[hidden]{display:none}
 #tuneBtn{min-width:0;max-width:100%;flex:1 1 0!important;justify-content:flex-start}
 @media (min-width:700px){.cmd-meta{flex:1 1 0}.cmd-tools{width:auto;margin-left:auto;max-width:62%}#tuneBtn{flex:0 1 auto!important}}
-#tuneBtn #modn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tuneBtn #modn{line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tune-drawer{display:flex;flex-direction:column;gap:12px}
 .tune-drawer .row{margin:0}
 .tune-drawer label{margin:0 0 4px;font-size:12px}
@@ -266,6 +267,10 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
 textarea.prose[readonly]{animation:genglow 1.4s ease-in-out infinite}
 @keyframes genglow{0%,100%{box-shadow:0 2px 0 0 color-mix(in srgb,var(--acc) 20%,transparent)}50%{box-shadow:0 2px 0 0 var(--acc)}}
 @media (prefers-reduced-motion:reduce){.cmd.busy::before{animation:none;background-size:100% 100%;opacity:.6}.dots i,.cwait path,textarea.prose[readonly]{animation:none}}
+#sbar{display:none}
+@media (pointer:coarse){main.wr{position:relative}.prose{scrollbar-width:none}.prose::-webkit-scrollbar{display:none}
+#sbar{display:block;position:absolute;z-index:4;width:30px;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:none;opacity:.6;transition:opacity .25s}#sbar[hidden]{display:none}#sbar.on{pointer-events:auto;opacity:1}
+#sbar::after{content:"";position:absolute;top:0;bottom:0;right:4px;width:4px;border-radius:4px;background:var(--mute);transition:width .15s}#sbar.drag::after{width:8px;background:var(--acc)}}
 @media (pointer:coarse){.prose{font-size:max(16px,var(--fs,17px))}}
 /* One toolbar row. On phones it shows what fits the moment: chapter picker when idle, formatting and jumps while typing or in full view. */
 #chSel{flex:1 1 160px;min-width:0;min-height:44px;text-overflow:ellipsis}
@@ -282,7 +287,9 @@ body.typing .planbar{display:none}
 .plrow{display:flex;align-items:flex-start;gap:8px;margin:0 0 8px}
 .plrow textarea{flex:1 1 0;min-width:0;min-height:44px!important}.plrow input{margin-top:12px}
 .planfoot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));margin:16px -14px 0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);flex-wrap:nowrap}
-@media (max-width:520px){.cmd-tools:has(#nxt) :is(#scanBtn,#nxt) span{display:none}}
+@media (max-width:360px){.cmd-tools #nxt span{display:none}}
+@media (max-width:699px){.cmd-top{flex-wrap:nowrap}.cmd-meta{flex:1 1 0;min-width:30%;flex-direction:column;line-height:1.45}.cmd-meta>.sep{display:none}.cmd-meta #ctx{max-width:100%}.cmd-tools{width:auto;max-width:64%;flex:0 1 auto}#tuneBtn{flex:0 1 auto!important}
+.cmd-top.warned{flex-wrap:wrap}.cmd-top.warned .cmd-meta{flex:1 1 100%}.cmd-top.warned .cmd-tools{width:100%;max-width:100%}.cmd-top.warned #tuneBtn{flex:1 1 0!important}}
 .when{color:var(--acctx)!important;font-weight:500}
 .brow .bond2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 #bondWho{margin:2px 0 4px}
@@ -292,6 +299,8 @@ body.typing .planbar{display:none}
 .btabs button[aria-pressed=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--acc)}
 .btabs .sub{display:block;font-size:12px;font-weight:400;color:var(--mute);white-space:nowrap}
 .btabs .sub.bad{color:var(--warn)}
+.aib{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin:0 0 14px}.aib .ic{color:var(--acctx)}
+dialog:focus,dialog:focus-visible{outline:none}
 .bhead{margin:0 0 2px;flex-wrap:nowrap}.bhead h2{margin:0}
 .bhelp{margin:8px 0;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.5}
 [data-bt] .empty{padding:28px 12px}
@@ -300,6 +309,7 @@ body.typing .planbar{display:none}
 .rows{margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
 .bgrp+.rows{margin-top:0}
 .rows .brow{margin:0;border:0;border-radius:0;min-height:60px}
+#ents .rows .brow{content-visibility:auto;contain-intrinsic-size:auto 64px}
 .rows .brow+.brow{border-top:1px solid var(--line)}
 .rows .brow:focus-visible{outline-offset:-2px}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
@@ -307,6 +317,7 @@ body.typing .planbar{display:none}
 .mrow.del{margin-top:8px;border-top:1px solid var(--line);border-radius:0}
 .mrow>svg{flex:none}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
+@media (max-width:480px){.tgrid.two{grid-template-columns:1fr 1fr}}
 .tgrid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:72px;padding:8px 4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center;font-size:13.5px;line-height:1.2;cursor:pointer}
 #menu .bgrp{margin:12px 0 6px}#menu .tgrid+.mrow{margin-top:12px}
 .mrow:disabled,.mgrid button:disabled,.tgrid button:disabled{opacity:.4;cursor:default}
@@ -326,7 +337,10 @@ body:not(.typing):not(.full-ed) #edRow:not(.reading) :is(.fmt,.jump),#edRow.read
 #bkMark[hidden]{display:none}
 @media (max-width:480px){#headStats .sess{display:none}}
 /* Typing on a phone: hide the nav and the panel extras so the keyboard leaves room for the chapter. Selection actions and Generate stay. */
-@media (max-width:700px) and (pointer:coarse){body.typing nav,body.typing .cmd-top,body.typing #ins{display:none!important}}
+@media (max-width:700px) and (pointer:coarse){body.typing nav,body.typing .cmd-top,body.typing #ins,body.typing-ins nav,body.typing #selCount{display:none!important}}
+@media (max-width:999px){main.wr>.cmd{bottom:-6px}}
+/* A phone on its side is too short to keep the buttons on screen over the text: the page scrolls instead. */
+@media (max-width:999px) and (max-height:480px) and (orientation:landscape) and (pointer:coarse){body:not(.typing) main.wr>.cmd{position:static}body:not(.full-ed) main.wr .prose{min-height:calc(100dvh - 150px)}body.typing nav{display:none!important}}
 #tunePanel{display:none}
 /* Wide windows: chapter on the left at full height, AI controls in a panel on the right. Keep the width in step with SPLIT in the script. */
 @media (min-width:1000px){
@@ -467,7 +481,7 @@ const THINK_OPTS = [["", "Thinking: Default"], ["off", "Thinking: Off"], ["low",
 
 const ICONS = {
   up: "M12 19V5M5 12l7-7 7 7", close: "M6 6l12 12M18 6L6 18",
-  refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5", undo: "M3 7v6h6M3.5 13a9 9 0 1 0 2.6-6.4L3 10", redo: "M21 7v6h-6M20.5 13a9 9 0 1 1-2.6-6.4L21 10",
+  again: "M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5", refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5", undo: "M3 7v6h6M3.5 13a9 9 0 1 0 2.6-6.4L3 10", redo: "M21 7v6h-6M20.5 13a9 9 0 1 1-2.6-6.4L21 10",
   down: "M12 5v14M19 12l-7 7-7-7", expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
   collapse: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
@@ -1034,6 +1048,7 @@ async function boot() {
   resetSessionBaseline();
   render();
   if (RR) rescueFinish(RL, RR).catch(() => {});
+  setTimeout(wipCheck, 300);
   if (DB.db && fb && S !== fb) adoptFallback(fb).catch(() => {});
   Promise.all([jobLoadAll(), histLoadAll()]).then(() => { if (tab === "bible") render(); }).catch(() => {});
   if (!DB.db) noStorageNote();
@@ -1346,6 +1361,13 @@ let _toastT;
 // Keep the message above the buttons and the bottom bar. Both can change size while it shows (typing on a phone hides them), so it is placed again whenever they do.
 function placeToast() {
   const el = $("toast"); if (!el) return;
+  const ct = document.querySelector("main.wr .cmd-top"), cb = ct && ct.closest(".cmd").querySelector(".bar");
+  if (ct && ct.offsetHeight && cb && !SPLIT.matches) {
+    // Over the word count and the model, and the instruction box if it needs more room. Never over Generate or Stop.
+    el.style.width = "calc(100vw - 24px)"; el.style.maxWidth = "736px"; el.style.bottom = "auto";
+    el.style.top = Math.max(8, Math.min(ct.getBoundingClientRect().top, cb.getBoundingClientRect().top - 6 - el.offsetHeight)) + "px"; return;
+  }
+  el.style.width = "max-content"; el.style.maxWidth = "90vw"; el.style.top = "auto";
   const nv = document.querySelector("nav"), br = document.querySelector(".cmd, .bar");
   el.style.bottom = ((nv && nv.offsetHeight ? nv.offsetHeight : 16) + (br && br.offsetHeight && !(SPLIT.matches && br.closest(".split")) ? br.offsetHeight : 0) + 12) + "px";
 }
@@ -1365,12 +1387,15 @@ function setStatus(t, mode = "info", act) {
   el.textContent = t;
   watchToast();
   const acts = [].concat(act || []).filter(Boolean); act = acts[0];
+  // The buttons stay side by side, on a line of their own when the message is long.
+  const bx = document.createElement("span"); bx.style.cssText = "display:inline-flex;gap:8px;margin:2px 0 0 12px;vertical-align:middle"; if (acts.length) el.appendChild(bx);
   acts.forEach(act => {
     const ab = document.createElement("button"); ab.textContent = act.label;
-    ab.style.cssText = "margin-left:12px;background:none;border:1px solid currentColor;border-radius:8px;padding:4px 12px;min-height:44px;min-width:44px;color:inherit;font-weight:600;cursor:pointer";
+    ab.style.cssText = "background:none;border:1px solid currentColor;border-radius:8px;padding:4px 12px;min-height:44px;min-width:44px;color:inherit;font-weight:600;cursor:pointer";
     ab.onclick = () => { el.style.opacity = "0"; el.style.pointerEvents = "none"; act.fn(); };
-    el.appendChild(ab);
+    bx.appendChild(ab);
   });
+  placeToast();
   const sticky = !!act || mode === "err";
   el.style.pointerEvents = sticky ? "auto" : "none";
   el.onclick = sticky ? () => { el.style.opacity = "0"; el.style.pointerEvents = "none"; clearTimeout(_toastT); } : null;
@@ -1445,6 +1470,8 @@ function openDlg(d) {
   if (h && !d.hasAttribute("aria-label") && !d.hasAttribute("aria-labelledby")) { h.id = h.id || "dlg" + uid(); d.setAttribute("aria-labelledby", h.id); }
   if (p) { p.id = p.id || "dlg" + uid(); d.setAttribute("aria-describedby", p.id); }
   d.showModal();
+  // The browser focuses the first control. When that's a choice that is already filled in, its ring only distracts.
+  const a = document.activeElement; if (a && d.contains(a) && (a.tagName === "SELECT" || a.closest(".seg"))) { d.tabIndex = -1; d.focus({ preventScroll: true }); }
 }
 function askText(title, ph, okLabel, value = "") {
   return new Promise(res => {
@@ -1541,7 +1568,7 @@ function render() {
   sayStop(); requestAnimationFrame(watchToast);
   if (tab !== "write" || !fic()) fullEd = false;
   document.body.classList.toggle("full-ed", fullEd);
-  document.body.classList.remove("typing");
+  document.body.classList.remove("typing", "typing-ins");
   syncHist(); applyTheme(); applyFs(); renderHeader();
   const m = $("main");
   m.className = (tab === "write" || tab === "chat") && fic() ? "wr" : "";
@@ -1576,6 +1603,7 @@ function viewBibleNow(m) {
   const f = fic();
   const bt = k => `data-bt="${k}" ${k === bibTab ? "" : "hidden"}`;
   m.innerHTML = `<div class="btabs" id="btabs" role="group" aria-label="Bible sections"></div>
+  <button class="g aib" id="aiB" type="button" aria-haspopup="dialog">${svg("spark")}<span>Update Bible with AI</span></button>
   <div id="hjBanner"></div><div id="bjBanner"></div><div id="evBar"></div>
   <section ${bt("entries")}><div class="row bhead"><h2 class="grow">Entries</h2><button class="g ib" type="button" data-help="entries" aria-expanded="false" aria-label="How this works" title="How this works">${svg("help")}</button><button class="g ib" id="bMore" type="button" aria-haspopup="dialog" aria-label="Entry tools" title="Entry tools">${svg("more")}</button><button class="b" id="addE">Add entry</button></div>
     <div class="mute" id="bcount"></div><div class="mute bhelp" data-h="entries" hidden>Entries are sent when their name or an alias appears in recent text or your instruction. A character\u2019s first name or surname alone also counts when it has a capital, unless two characters share that surname. Plurals count for anything that isn\u2019t a character. If they don\u2019t all fit, the ones in your instruction and the latest text go first. Pinned entries and rules are always sent. The list starts with this chapter\u2019s point of view, then whoever is in the chapter, then A to Z. A coloured dot means the next generation for this chapter would include the entry. Tags mark the exceptions: <b>always</b> (sent every time), <b>over limit</b> (matched but left out to fit the budget), <b>shortened</b> (too long to fit whole), or <b>later</b> (held back until a later chapter, set under Timeline). Use "Case-sensitive match" for one-word names that are also common English words (like Haven).</div>
@@ -1584,12 +1612,7 @@ function viewBibleNow(m) {
     <div id="ents"></div>
     <input type="file" id="cardFile" accept=".png,.json,image/png,application/json" hidden>
     <dialog class="sheet" id="bTools" aria-labelledby="bToolsH"><div class="sheet-h"><h3 id="bToolsH" style="flex:1">Entry tools</h3><button class="g ib" type="button" data-x aria-label="Close">${svg("close")}</button></div><div class="sheet-b">
-      <div class="bgrp" style="margin-top:0">Suggest with AI</div>
-      <button class="mrow" id="newB" type="button">${svg("spark")}<span>Suggest entries<small>Finds what your Bible is missing</small></span></button>
-      <button class="mrow" id="sugB" type="button">${svg("refresh")}<span>Update from a chapter<small>Reads one chapter and suggests changes</small></span></button>
-      <button class="mrow" id="memB" type="button">${svg("lines")}<span>Build from all chapters<small>Summaries, entries or the full story timeline</small></span></button>
-      <button class="mrow" id="tidyB" type="button">${svg("check")}<span>Tidy Bible<small>Finds duplicates and entries to shorten</small></span></button>
-      <div class="bgrp">Bring in</div>
+      <div class="bgrp" style="margin-top:0">Bring in</div>
       <button class="mrow" id="libB" type="button">${svg("copy")}<span>Add from library<small>Entries you saved from your fics</small></span></button>
       <button class="mrow" id="cardB" type="button">${svg("insert")}<span>Import card<small>A character card or lorebook file</small></span></button>
     </div></dialog>
@@ -1598,7 +1621,7 @@ function viewBibleNow(m) {
     <div class="mute">Who knows what, and from when.</div><div class="mute bhelp" data-h="secrets" hidden>Say whose secret it is and they\u2019re listed as knowing it. If they don\u2019t know it themselves, change or remove their row. List who knows each secret and the chapter where they find out. When someone involved is in the scene, the AI is told who knows, who finds out in this chapter, and who must not know yet. You can also note who suspects the truth, and who believes something false. Someone with a false belief acts on it until they learn better. Set when the reader finds out and the AI keeps the secret out of the narration until then. List the clues you plant, and you\u2019ll see \u201cno setup\u201d if a reveal has none in an earlier chapter, or \u201cclue not found\u201d if a finished chapter shows no sign of one.</div><div id="secs"></div></section>
   <section ${bt("bonds")}><div class="row bhead"><h2 class="grow">Bonds</h2><button class="g ib" type="button" data-help="bonds" aria-expanded="false" aria-label="How this works" title="How this works">${svg("help")}</button><button class="g" id="sugBond" type="button">Suggest</button><button class="b" id="addBond" type="button">Add pair</button></div>
     <div class="mute" id="bondSub"></div><div class="mute bhelp" data-h="bonds" hidden>Pick a character to see their bonds. Each side is separate: it has one current view, and older ones are folded away. Add a turning point only when something lasting changes, in any direction. A scan can refine the current view or start a turning point, and you choose which. The short labels are only for this list. The AI gets a pair only when both are in the scene. It keeps the old view until the change happens in the text, and never sees what you planned for later. If a Bible entry says something different about the pair, this wins.</div><div id="bonds"></div></section>
-  <section ${bt("status")}><div class="row bhead"><h2 class="grow">Status</h2><button class="g ib" type="button" data-help="status" aria-expanded="false" aria-label="How this works" title="How this works">${svg("help")}</button><button class="b" id="stUpd" type="button">Update</button></div>
+  <section ${bt("status")}><div class="row bhead"><h2 class="grow">Status</h2><button class="g ib" type="button" data-help="status" aria-expanded="false" aria-label="How this works" title="How this works">${svg("help")}</button></div>
     <div class="mute">Where everyone is, and what shape they\u2019re in.</div><div class="mute bhelp" data-h="status" hidden>Each chapter can record where characters end up, what shape they are in, and what they carry. The next chapter starts from that. Anyone you don\u2019t update keeps their last status. Only characters in the scene are sent.</div><div id="stat"></div></section>
   <section ${bt("story")}>
     <div class="row bhead"><h2 class="grow">Story</h2></div>
@@ -1624,11 +1647,9 @@ function viewBibleNow(m) {
   $("fstyle").oninput = e => { f.style = e.target.value; save(); $("styleHint").textContent = hintOf(f.style); };
   m.querySelectorAll("details.sec").forEach(d => { d.ontoggle = () => { if (d.open) secState.add(d.dataset.k); else secState.delete(d.dataset.k); }; });
   { const t = $("bTools"); $("bMore").onclick = () => t.showModal(); t.addEventListener("click", e => { if (tapOutside(t, e) || e.target.closest("button")) t.close(); }, true); }
-  $("memB").onclick = () => memoryDialog(f, f.chapters, {});
   drawJobBanner(f); drawHistBanner(f);
-  $("sugB").onclick = () => { const c = curCh(f); if (!c) return setStatus("No chapter yet."); scanDialog(f, c); };
-  $("newB").onclick = () => suggestEntries(f);
-  $("tidyB").onclick = () => tidyBible(f);
+  // On Status it starts from the chapter shown there.
+  $("aiB").onclick = () => { const v = bibTab === "status" && f.chapters.find(x => x.id === stView); return aiUpdate(f, v || curCh(f), v ? "ch" : S.settings.aiRead); };
   $("libB").onclick = () => libraryPicker(f);
   $("cardB").onclick = () => $("cardFile").click();
   $("cardFile").onchange = e => importCard(f, e);
@@ -2080,7 +2101,7 @@ function viewChapters(m) {
       q$('[data-a=more]').onclick = () => chMenu(f, c, { draw, move: by => { const j = i + by; if (q) return setStatus("Clear the search to reorder."); if (j < 0 || j >= f.chapters.length) return; [f.chapters[j], f.chapters[i]] = [f.chapters[i], f.chapters[j]]; save(); viewChapters(m); }, del });
       if (q$('[data-a=hit]')) q$('[data-a=hit]').onclick = () => jumpTo(f, c, c.text.toLowerCase().indexOf(q), q.length);
       const sumBtn = q$('[data-a=sum]');
-      if (sumBtn) sumBtn.onclick = () => { f.ch = c.id; save(); tab = "write"; render(); setTimeout(() => { const b = $("sum"); if (b && !b.disabled) b.click(); else setStatus("Open the \u22ef menu in Write and tap Summarize."); }, 80); };
+      if (sumBtn) sumBtn.onclick = () => { f.ch = c.id; save(); tab = "write"; render(); setTimeout(() => { const b = $("sum"); if (b && !b.disabled) b.click(); else setStatus("Open Tools in Write and tap Summarize."); }, 80); };
       if (q$('[data-a=resum]')) { q$('[data-a=resum]').onclick = () => updateSums(f, [c]); q$('[data-a=sumok]').onclick = () => { markSum(c); save(); draw(); drawSofar(f); }; }
       async function del() {
         if (ctrl && runCh === c.id) return setStatus("The AI is writing this chapter. Stop it first, then delete.");
@@ -2109,13 +2130,17 @@ function viewChapters(m) {
 }
 
 /* ---------- Write ---------- */
+// Italic or bold on the selection, or off again if it already has it. The marks hug the words and go around each paragraph, since Markdown ignores them next to a space or across a blank line.
 function wrapSel(ta, wrap, onChange) {
-  const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, sel = v.slice(a, b);
-  const rep = wrap + (sel || "text") + wrap;
-  ta.setRangeText(rep, a, b, "select");
-  if (!sel) ta.setSelectionRange(a + wrap.length, a + wrap.length + 4);
-  ta.focus();
-  onChange();
+  const v = ta.value, w = wrap.length; let a = ta.selectionStart, b = ta.selectionEnd;
+  const put = (t, x, y) => { ta.setRangeText(t, a, b, "select"); ta.setSelectionRange(a + x, a + y); ta.focus(); progEdit = true; onChange(); progEdit = true; };   // its own undo step, and Ctrl+Z goes through the app
+  if (!v.slice(a, b).trim()) { b = a; return put(wrap + "text" + wrap, w, w + 4); }
+  while (/\s/.test(v[a])) a++; while (/\s/.test(v[b - 1])) b--;
+  while (v[a - 1] === "*" && v[b] === "*") { a--; b++; }   // marks just outside the selection belong to it
+  const stars = l => { const n = Math.min((l.match(/^\**/) || [""])[0].length, (l.match(/\**$/) || [""])[0].length, 3); return l.length > 2 * n ? n : 0; }, has = n => w === 1 ? n % 2 === 1 : n > 1;
+  const parts = v.slice(a, b).split(/(\s*\n\s*)/), real = p => /[\p{L}\p{N}]/u.test(p), off = parts.filter(real).every(p => has(stars(p)));
+  const t = parts.map(p => { if (!real(p)) return p; const n = stars(p), m = "*".repeat(off ? n - w : has(n) ? n : n + w); return m + p.slice(n, p.length - n) + m; }).join("");
+  put(t, 0, t.length);
 }
 
 // The chapter as shown in Read, with a label where the point of view changes. The labels are only on screen, never in the text.
@@ -2187,8 +2212,6 @@ function viewWrite(m) {
         <div class="cmd-meta"><span id="wc">${wcLbl(c)}</span><span class="sep"> · </span><span id="ctx"></span></div>
         <div class="cmd-tools">
           ${c.next ? `<button class="g ib" id="nxt" type="button" title="Use next idea as instruction">${svg("spark")}<span>Next idea</span></button>` : ""}
-          <button class="g ib" id="planBtn" type="button" title="Plan the scene in short beats">${svg("lines")}<span>Plan</span></button>
-          <button class="g ib" id="scanBtn" type="button" title="Scan for AI-sounding tells (free, runs locally)">${svg("flag")}<span>Scan</span></button>
           <button class="g ib" id="tuneBtn" type="button" aria-haspopup="dialog" title="Model, length, prompt, variations & context">${svg("sliders")}<span id="modn"></span></button>
         </div>
       </div>
@@ -2228,16 +2251,18 @@ function viewWrite(m) {
       <div class="bar">
         <button class="b big" id="gen" title="Continue the chapter from the end">Generate</button>
         <button class="b big stop" id="stop" hidden aria-label="Stop generating"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Stop</button>
-        <button class="g qa" id="undo" type="button" disabled aria-label="Undo" title="Undo">${svg("undo")}</button>
-        <button class="g qa" id="regen" type="button" disabled aria-label="Regenerate last passage or chapter" title="Regenerate last passage or chapter">${svg("refresh")}</button>
-        <button class="g" id="more" aria-label="Chapter tools" aria-haspopup="dialog" aria-expanded="false" title="Chapter tools">${svg("more")}</button>
+        <button class="g qa" id="undo" type="button" disabled aria-label="Undo" title="Undo">${svg("undo")}<small>Undo</small></button>
+        <button class="g qa" id="regen" type="button" disabled aria-label="Regenerate last passage or chapter" title="Regenerate last passage or chapter">${svg("again")}<small>Regenerate</small></button>
+        <button class="g" id="more" aria-label="Chapter tools" aria-haspopup="dialog" aria-expanded="false" title="Chapter tools">${svg("more")}<small>Tools</small></button>
         <dialog class="sheet" id="menu" aria-labelledby="menuH"><div class="sheet-h"><h3 id="menuH" style="flex:1">Chapter tools</h3><button class="g ib mob" id="mTop" type="button" aria-label="Jump to top of chapter" title="Jump to top">${svg("up")}</button><button class="g ib mob" id="mBot" type="button" aria-label="Jump to bottom of chapter" title="Jump to bottom">${svg("down")}</button><button class="g ib" id="menuX" type="button" aria-label="Close">${svg("close")}</button></div><div class="sheet-b">
+          <button class="mrow" id="planBtn" type="button">${svg("lines")}<span>Plan the scene<small>Short beats that Generate writes one at a time</small></span></button>
           <button class="mrow" id="atCursor" type="button">${svg("insert")}<span>Write at cursor<small>Adds a passage where you last tapped in the text</small></span></button>
           <button class="mrow" id="gen1" type="button">${svg("spark")}<span>Generate one option<small id="gen1S"></small></span></button>
           <div class="bgrp">Check</div>
-          <div class="tgrid">
+          <div class="tgrid two">
             <button id="contB" type="button">${svg("check")}<span>Check continuity</span></button>
             <button id="voB" type="button">${svg("chat")}<span>Check voices</span></button>
+            <button id="scanBtn" type="button" title="Free, runs on your device">${svg("flag")}<span>Scan for AI tells</span></button>
             <button id="sum" type="button">${svg("lines")}<span>Summarize</span></button>
           </div>
           <div class="bgrp">Text</div>
@@ -2257,6 +2282,7 @@ function viewWrite(m) {
       </div>
     </div>`;
   const txt = $("txt"), prev = $("txtPreview"), ins = $("ins"), selBar = $("selBar");
+  const bar = scrollThumb(m, () => edPreview ? prev : txt, [txt, prev]);
   const syncPreview = () => {
     txt.hidden = edPreview; prev.hidden = !edPreview; $("edRow").classList.toggle("reading", edPreview);
     if (edPreview) selBar.hidden = true; else sayStop();
@@ -2266,8 +2292,9 @@ function viewWrite(m) {
     $("prevBtn").innerHTML = `${svg(edPreview ? "edit" : "eye")}<span>${edPreview ? "Edit" : "Read"}</span>`;
   };
   syncPreview();
+  const syncBar = () => requestAnimationFrame(bar); syncBar();
   $("prevBtn").onclick = () => {
-    const from = edPreview ? prev : txt;
+    syncBar(); const from = edPreview ? prev : txt;
     const ratio = from.scrollTop / Math.max(1, from.scrollHeight - from.clientHeight);
     edPreview = !edPreview; syncPreview();
     const to = edPreview ? prev : txt;
@@ -2384,7 +2411,8 @@ function viewWrite(m) {
   txt.oninput = onTxtInput;
   txt.addEventListener("blur", () => { txt.dataset.caret = txt.selectionStart; });
   ins.oninput = e => { c.ins = e.target.value; save(); updCtxSoon(); };
-  ins.addEventListener("blur", () => { ins.scrollTop = 0; });
+  // Phones: the tab bar steps aside while the instruction is typed, too.
+  { let it; ins.addEventListener("focus", () => { clearTimeout(it); document.body.classList.add("typing-ins"); }); ins.addEventListener("blur", () => { ins.scrollTop = 0; clearTimeout(it); it = setTimeout(() => document.body.classList.remove("typing-ins"), 300); }); }
   const modName = () => {
     const v = prettyModel($("mod").value || "");
     const l = ({ "300": "Short", "700": "Med", "1500": "Long" })[$("len").value] || "Med";
@@ -2447,16 +2475,17 @@ function viewWrite(m) {
     if (fixCtrl) return setStatus("A draft is being corrected. Wait for it to finish.");
     if (!S.settings.key.trim()) return needKey();
     if (!$("mod").value) return setStatus("Add at least one model in Settings first.", "err");
-    if (!c.text.trim()) { if (lastUndoText(c.id) != null) run(c, "gen", null, { keep: "", why: "Before regenerate" }); return; }
+    if (!c.text.trim()) { if (lastUndoText(c.id) != null) run(c, "gen", null, { keep: "", why: "Before regenerate", ins: (lgAll()[c.id] || {}).i }); return; }
     const p = lastPassage(c), n = t => { const k = words(t); return k.toLocaleString() + (k === 1 ? " word" : " words"); };
-    const safe = " The current version is saved in Version history first, and Undo brings it back.";
+    const last = !ins.value.trim() && (lgAll()[c.id] || {}).i || "", again = last ? ` It uses your last instruction again: \u201c${last.length > 90 ? last.slice(0, 90).trim() + "\u2026" : last}\u201d. To change it, cancel and type a new one.` : "";
+    const safe = again + " The current version is saved in Version history first, and Undo brings it back.";
     const act = p
       ? await askChoice("Regenerate the last passage?", `This replaces the last generated passage (${n(p.gen)}${p.sure ? "" : ", including anything you changed or added after it"}) with a new one.${p.extra.trim() ? ` It also removes the ${n(p.extra)} after it.` : ""} \u201cRewrite chapter\u201d clears all ${n(c.text)} instead.${safe}`,
         [{ id: "cancel", label: "Cancel", cls: "g" }, { id: "all", label: "Rewrite chapter", cls: "g d" }, { id: "beat", label: "Replace last passage", cls: "b" }])
       : await askChoice("Rewrite the whole chapter?", `There is no separate generated passage to replace here, so this clears all ${n(c.text)} and writes the chapter again.${safe}`,
         [{ id: "cancel", label: "Cancel", cls: "g" }, { id: "all", label: "Rewrite chapter", cls: "g d" }]);
     if (act !== "all" && act !== "beat") return;
-    run(c, "gen", null, { keep: act === "beat" ? p.keep : "", why: "Before regenerate" });
+    run(c, "gen", null, { keep: act === "beat" ? p.keep : "", why: "Before regenerate", ins: last });
   };
   $("sum").onclick = () => run(c, "sum");
   $("undo").onclick = () => undoGen(c);
@@ -2467,7 +2496,7 @@ function viewWrite(m) {
     // Close first, so what a tool opens (or copies, or focuses) isn't behind or inside the sheet.
     mn.addEventListener("click", e => { if (tapOutside(mn, e) || e.target.closest("button")) closeMenu(); }, true);
     mn.addEventListener("close", () => { if ($("more")) $("more").setAttribute("aria-expanded", "false"); }); }
-  updCtx(); syncBusy(c.id); drawCands();
+  setTimeout(() => { if ($("txt") === txt) updCtx(); }, 0); syncBusy(c.id); drawCands();
 }
 
 function syncBusy(id) {
@@ -2485,6 +2514,27 @@ function syncBusy(id) {
 }
 
 let _cx;
+/* The scroll bar for the chapter on touch screens. The phone's own one is a speck in the box's corner on a long chapter, and can't be dragged.
+   It takes touches only just after scrolling, so it never gets in the way of the text underneath. */
+function scrollThumb(m, box, els) {
+  const b = document.createElement("div"); b.id = "sbar"; b.hidden = true; b.setAttribute("aria-hidden", "true"); m.appendChild(b);
+  let idle = 0, grab = null, due = 0; const PAD = 14;
+  const size = () => { const e = box(), over = e.scrollHeight - e.clientHeight, track = e.offsetHeight - PAD * 2; return { e, over, track, h: Math.min(track, Math.max(44, track * e.clientHeight / e.scrollHeight)) }; };
+  const draw = () => {
+    due = 0; if (!b.isConnected) return; const { e, over, track, h } = size();
+    b.hidden = over < 40 || track < 80; if (b.hidden) return;
+    b.style.height = h + "px"; b.style.left = e.offsetLeft + e.offsetWidth - 30 + "px"; b.style.top = e.offsetTop + PAD + (track - h) * Math.min(1, Math.max(0, e.scrollTop / over)) + "px";
+  };
+  const soon = () => { if (!due) due = requestAnimationFrame(draw); };
+  const wake = () => { b.classList.add("on"); clearTimeout(idle); idle = setTimeout(() => { if (!grab) b.classList.remove("on"); }, 1500); };
+  els.forEach(e => { e.addEventListener("scroll", () => { soon(); wake(); }, { passive: true }); e.addEventListener("input", soon); });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(soon); els.forEach(e => ro.observe(e)); }
+  b.addEventListener("pointerdown", ev => { ev.preventDefault(); grab = { y: ev.clientY, top: box().scrollTop }; b.setPointerCapture(ev.pointerId); b.classList.add("drag"); });
+  b.addEventListener("mousedown", ev => ev.preventDefault());   // keeps the cursor and the keyboard as they are
+  b.addEventListener("pointermove", ev => { if (!grab) return; const { e, over, track, h } = size(); e.scrollTop = grab.top + (ev.clientY - grab.y) * over / Math.max(1, track - h); });
+  ["pointerup", "pointercancel"].forEach(k => b.addEventListener(k, () => { grab = null; b.classList.remove("drag"); wake(); }));
+  return soon;
+}
 function updCtxSoon() { clearTimeout(_cx); _cx = setTimeout(updCtx, 250); }
 let priceMap = null, priceP = null;
 // OpenRouter's model list is large, so only the prices are kept, cached for a day in localStorage.
@@ -2580,7 +2630,7 @@ async function slopScan(c) {
     const sum = total ? `${total} flag${total === 1 ? "" : "s"} in ${flagged.length} paragraph${flagged.length === 1 ? "" : "s"}: ` + Object.entries(by).map(([k, v]) => `${k} ${v}`).join(", ") + (flagged.length > 15 ? ". Revise flagged handles the first 15 paragraphs per run." : ".") : "Clean. Nothing flagged.";
     const btns = [{ id: "close", label: "Close", cls: "g" }, { id: "rescan", label: "Save phrases & rescan", cls: "g" }].concat(total ? [{ id: "fix", label: "Revise flagged", cls: "b" }] : []);
     const box = {};
-    const act = await askChoice("Slop scan", sum, btns, extra, box);
+    const act = await askChoice("Scan for AI tells", sum, btns, extra, box);
     if (act === "rescan") { S.settings.slopExtra = String(box.x || ""); save(); continue; }
     if (act === "fix") fixFlagged(c, flagged);
     return;
@@ -2610,7 +2660,7 @@ async function fixFlagged(c, flagged) {
       { model, stream: true, max_tokens: Math.max(2000, estTok(blocks) * 2 + (S.settings.think === "high" ? 6000 : 2500)), temperature: clampModelTemp(model, Math.min(getTemp(), 0.65)), ...extraParams(model, "gen", S.settings.think), messages: mkMsgs(model, system, null, user) },
       key, fixCtrl.signal, dl => { out += dl; }
     );
-    if (finish === "length") throw new Error("Hit the token limit before finishing. Your draft is unchanged.");
+    if (isCut(finish)) throw new Error(cutSay(finish) + " Your draft is unchanged.");
     const got = parseFlagged(out);
     if (use.some(g => !got.get(g.k))) throw new Error("The model did not return every paragraph. Nothing was changed.");
     const parts = orig.split(/(\n[ \t]*\n+)/);
@@ -2640,26 +2690,43 @@ async function offerBible(f, c) {
   bibleAsked.add(c.id);
   scanDialog(f, c);
 }
-// Asks what the chat model should look for in a chapter, then runs the scan. The two options are remembered.
-async function scanDialog(f, c) {
+/* The one dialog for having the AI update the Bible. It reads either one chapter (any tab) or the whole story (entries only), and leads on to the two bigger jobs.
+   What it may suggest is remembered. */
+const scanDialog = (f, c) => aiUpdate(f, c, "ch"), suggestEntries = f => aiUpdate(f, curCh(f), "all");
+const SCAN_OPTS = [["time", "bibTime", "Timeline changes", "Secrets found out, deaths, new loyalties."], ["send", "bibSend", "What to always send", "Sets entries to Always, or back again."], ["sec", "bibSec", "Secrets", "Who learns, suspects or misreads one, and clues for the reader."],
+  ["view", "bibView", "How they see each other", "Trust, fights, crushes and nicknames, for each side."], ["out", "bibOut", "Outline", "Finished beats and threads, and new ones."], ["clock", "bibClock", "When it happens", "Time since the last chapter, only if its story clock isn\u2019t set."],
+  ["stat", "bibStat", "Where everyone is", "Location, injuries, Aura and weapons, and anyone who dies, is born or comes back."]];
+async function aiUpdate(f, c, read) {
   if (ctrl || fixCtrl) return setStatus("Wait for the current generation to finish.");
-  const st = S.settings, box = {}, model = (st.chatModel ?? defChat()).trim() || defChat();
+  const st = S.settings, box = {}, model = (st.chatModel ?? defChat()).trim() || defChat(); let mode = c && read !== "all" ? "ch" : "all";
   const ck = (k, on, label, sub) => `<label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;color:var(--ink)"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}><span>${label}<span class="mute" style="display:block">${sub}</span></span></label>`;
-  const a = await askChoice("Update Bible and outline from a chapter", `${prettyModel(model)} (your chat model) reads the chapter and suggests changes. You approve each one before anything is saved.`,
+  const asked = askChoice("Update Bible with AI", `${prettyModel(model)} (your chat model) suggests changes. You approve each one before anything is saved.`,
     [{ id: "no", label: "Not now", cls: "g" }, { id: "go", label: "Suggest changes", cls: "b" }],
-    `<label>Chapter to read</label><select data-k="ch" aria-label="Chapter to read">${chOpts(f, c.id)}</select>
-    <label>Anything to look for? (optional)</label><textarea data-k="note" rows="2" maxlength="1000" aria-label="Anything to look for" placeholder="e.g. Blake tells her team she was in the White Fang"></textarea>
-    ${ck("time", st.bibTime !== false, "Suggest timeline changes", "Secrets found out, deaths, new loyalties.")}
-    ${ck("send", st.bibSend !== false, "Suggest what to always send", "Sets entries to Always, or back again.")}
-    ${ck("sec", st.bibSec !== false, "Suggest secrets", "Who learns, suspects or misreads one, and clues for the reader.")}
-    ${ck("view", st.bibView !== false, "Suggest how they see each other", "Trust, fights, crushes and nicknames, for each side.")}
-    ${ck("out", st.bibOut !== false, "Suggest outline updates", "Finished beats and threads, and new ones.")}
-    ${ck("clock", st.bibClock !== false, "Suggest when it happens", "Time since the last chapter, only if its story clock isn\u2019t set.")}
-    ${ck("stat", st.bibStat !== false, "Suggest where everyone is", "Location, injuries, Aura and weapons, and anyone who dies, is born or comes back.")}`, box);
-  if (a !== "go") return;
-  st.bibTime = box.time; st.bibSend = box.send; st.bibSec = box.sec; st.bibOut = box.out; st.bibStat = box.stat; st.bibView = box.view; st.bibClock = box.clock; save();
-  const c2 = f.chapters.find(x => x.id === box.ch) || c;
-  return suggestBible(f, c2, { note: String(box.note || "").trim(), time: box.time, send: box.send, sec: box.sec, out: box.out, stat: box.stat, view: box.view, clock: box.clock });
+    `<label>What should it read?</label><div class="seg" data-read role="group" aria-label="What should it read?">${[["ch", "One chapter"], ["all", "Whole story"]].map(([v, l]) => `<button type="button" data-m="${v}" ${v === "ch" && !c ? "disabled" : ""}>${l}</button>`).join("")}</div>
+    <div class="mute" data-what style="margin:6px 0 0;font-size:14px;line-height:1.5"></div>
+    <div data-for="ch">${c ? `<label>Chapter</label><select data-k="ch" aria-label="Chapter to read">${chOpts(f, c.id)}</select>` : ""}</div>
+    <label data-notel></label><textarea data-k="note" rows="2" maxlength="1000"></textarea>
+    <div data-for="ch"><details class="more"><summary>What to suggest <span class="mute" data-sum></span></summary><div class="mute" style="font-size:14px">New and changed entries are always included.</div>${SCAN_OPTS.map(([k, sk, l, sub]) => ck(k, st[sk] !== false, l, sub)).join("")}</details></div>
+    <div data-for="all">${ck("edit", st.sugEdit !== false, "Also suggest edits to existing entries", "You see the old and new text first.")}${ck("canon", st.sugCanon !== false, "Include canon facts", "From the model\u2019s own knowledge, so check them before adding.")}
+    <div class="bgrp" style="margin:16px 0 0">Bigger jobs</div>
+    <button class="mrow" type="button" data-v="mem">${svg("lines")}<span>Build from every chapter<small>Summaries, entries or the full story timeline</small></span></button>
+    <button class="mrow" type="button" data-v="tidy">${svg("check")}<span>Tidy up<small>Finds duplicates and entries to shorten</small></span></button></div>`, box);
+  const d = document.body.lastElementChild, q = a => d.querySelector(a);
+  const draw = () => {
+    d.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === mode))); d.querySelectorAll("[data-for]").forEach(x => { x.hidden = x.dataset.for !== mode; });
+    q("[data-what]").textContent = mode === "ch" ? "Updates your Bible and outline from what happens in the chapter." : "Finds entries you\u2019re missing, or changes what you ask for. Entries only.";
+    const t = q('[data-k="note"]'), l = mode === "ch" ? "Anything to look for? (optional)" : "What do you want added or changed? (optional)";
+    q("[data-notel]").textContent = l; t.setAttribute("aria-label", l); t.placeholder = mode === "ch" ? "e.g. Blake tells her team she was in the White Fang" : "e.g. teachers at Beacon, or make Ruby\u2019s entry shorter";
+    const n = SCAN_OPTS.filter(([k]) => q(`[data-k="${k}"]`).checked).length; q("[data-sum]").textContent = n === SCAN_OPTS.length ? "(everything)" : `(${n} of ${SCAN_OPTS.length} on)`;
+  };
+  d.querySelectorAll("[data-m]").forEach(b => { b.onclick = () => { mode = b.dataset.m; draw(); }; }); d.addEventListener("change", draw); draw();
+  const a = await asked;
+  if (a === "mem") return memoryDialog(f, f.chapters, {}); if (a === "tidy") return tidyBible(f); if (a !== "go") return;
+  if (!live(f)) return setStatus("This fic was updated from another tab. Try again.");
+  if (tab === "bible") st.aiRead = mode;
+  if (mode === "all") return runSuggest(f, box);
+  SCAN_OPTS.forEach(([k, sk]) => { st[sk] = box[k]; }); save();
+  return suggestBible(f, f.chapters.find(x => x.id === box.ch) || c, { note: String(box.note || "").trim(), time: box.time, send: box.send, sec: box.sec, out: box.out, stat: box.stat, view: box.view, clock: box.clock });
 }
 const mergeAliases = (a, b) => [...new Set(((a || "") + "," + (b || "")).split(",").map(x => x.trim()).filter(Boolean))].join(", ");
 // c: the chapter that was scanned. With opt.time each item says from when it applies; without it, one choice covers them all. opt.send adds the Always choice.
@@ -2703,7 +2770,7 @@ function reviewBible(items, f, c, opt = {}) {
   };
   return new Promise(res => {
     const d = document.createElement("dialog"); d.className = "ask";
-    d.innerHTML = `<h3>${opt.title ? esc(opt.title) : f ? "Suggested updates" : "Bible suggestions"}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">${opt.intro ? esc(opt.intro) : "Untick anything you don't want. You can edit the text before applying."}${opt.send ? " \u201cAlways\u201d covers every chapter the entry is active in." : ""}</p>${opt.warn ? `<p style="margin:0 0 8px;font-size:14px;color:var(--warn)">${esc(opt.warn.trim())}</p>` : ""}${ask && !each ? `<label style="margin-top:0">These facts apply</label><select data-scope style="margin-bottom:8px"><option value="here">From \u201c${esc(c.title)}\u201d on (earlier chapters won\u2019t see them)</option><option value="all">To the whole story</option></select>` : ""}<div style="max-height:${ask && !each ? 44 : 55}vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" ${it.off ? "" : "checked"}><span><b>${it.qn ? "You decide" : it.status || it.bond || it.clock || it.life ? "Set" : it.ox ? (it.ox.kind === "beat" ? "Mark as written" : "Mark as resolved") : it.sendOnly ? "Change sending" : it.action === "update" ? "Update" : "Add"}</b> \u00b7 ${esc(it.type)}${it.secret || it.out ? "" : " \u00b7 " + esc(it.name)}</span></label>${it.src ? `<div style="font-size:13px;font-weight:600;color:var(--${it.src === "story" ? "acctx" : "warn"})">${{ story: "From your story", canon: "From canon: check it\u2019s right", unsure: "Not found in your story: check it" }[it.src]}</div>` : ""}${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.near ? `<div class="mute">You already have \u201c${esc(it.near)}\u201d. Skip this if it\u2019s the same one.</div>` : ""}${it.qn ? `<div style="margin-top:6px">${esc(it.qn)}</div>` : ""}${it.old && !it.sendOnly ? `<div class="mute" style="margin-top:6px">${it.status || it.bond || it.clock || it.life ? "Before" : "Current"}: ${esc(it.old)}</div>` : ""}${it.ox ? `<div style="margin-top:6px">${esc(it.text)}</div>` : it.sendOnly || it.status || it.bond || it.clock || it.life || it.looks ? "" : `<textarea data-t="${i}" rows="3" style="margin-top:6px" aria-label="${it.qn ? "Your answer" : "New text"}: ${esc(it.name)}" ${it.qn ? `data-ans="${i}" placeholder="Your answer. Leave empty to skip."` : ""}>${esc(it.text)}</textarea>`}${ctl(it, i)}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
+    d.innerHTML = `<h3>${opt.title ? esc(opt.title) : f ? "Suggested updates" : "Bible suggestions"}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">${opt.intro ? esc(opt.intro) : "Untick anything you don't want. You can edit the text before applying."}${opt.send ? " \u201cAlways\u201d covers every chapter the entry is active in." : ""}</p>${opt.warn ? `<p style="margin:0 0 8px;font-size:14px;color:var(--warn)">${esc(opt.warn.trim())}</p>` : ""}${ask && !each ? `<label style="margin-top:0">These facts apply</label><select data-scope style="margin-bottom:8px"><option value="here">From \u201c${esc(c.title)}\u201d on (earlier chapters won\u2019t see them)</option><option value="all">To the whole story</option></select>` : ""}<div style="max-height:${ask && !each ? 44 : 55}vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" ${it.off ? "" : "checked"}><span><b>${it.qn ? "You decide" : it.status || it.bond || it.clock || it.life ? "Set" : it.ox ? (it.ox.kind === "beat" ? "Mark as written" : "Mark as resolved") : it.sendOnly ? "Change sending" : it.action === "update" ? "Update" : "Add"}</b> \u00b7 ${esc(it.type)}${it.secret || it.out ? "" : " \u00b7 " + esc(it.name)}</span></label>${it.src ? `<div style="font-size:13px;font-weight:600;color:var(--${it.src === "story" || it.src === "asked" ? "acctx" : "warn"})">${{ asked: "You asked for this", story: "From your story", canon: "From canon: check it\u2019s right", unsure: "Not found in your story: check it" }[it.src]}</div>` : ""}${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.near ? `<div class="mute">You already have \u201c${esc(it.near)}\u201d. Skip this if it\u2019s the same one.</div>` : ""}${it.qn ? `<div style="margin-top:6px">${esc(it.qn)}</div>` : ""}${it.old && !it.sendOnly ? `<div class="mute" style="margin-top:6px">${it.status || it.bond || it.clock || it.life ? "Before" : "Current"}: ${esc(it.old)}</div>${it.edit ? `<details class="more"><summary>See what changes</summary><div class="diff-box">${diffHtml(it.old, it.text)}</div></details>` : ""}` : ""}${it.ox ? `<div style="margin-top:6px">${esc(it.text)}</div>` : it.sendOnly || it.status || it.bond || it.clock || it.life || it.looks ? "" : `<textarea data-t="${i}" rows="3" style="margin-top:6px" aria-label="${it.qn ? "Your answer" : "New text"}: ${esc(it.name)}" ${it.qn ? `data-ans="${i}" placeholder="Your answer. Leave empty to skip."` : ""}>${esc(it.text)}</textarea>`}${ctl(it, i)}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
     document.body.appendChild(d);
     let out = null; d.querySelectorAll("[data-ckr]").forEach(r => clkWire(r)); LOOK_F.forEach(k => d.querySelectorAll(`[data-lk-${k}]`).forEach(t => { t.oninput = () => { d.querySelector(`[data-i="${t.getAttribute("data-lk-" + k)}"]`).checked = true; }; })); d.querySelectorAll("[data-ans]").forEach(t => { t.oninput = () => { d.querySelector(`[data-i="${t.dataset.ans}"]`).checked = !!t.value.trim(); }; });
     const val = (k, i) => { const e = d.querySelector(`[data-${k}="${i}"]`); return e ? e.value : null; };
@@ -3293,9 +3360,17 @@ function sugAsk(f, o) {
   const outs = (f.outline || []).filter(x => x.text.trim() && !x.done).map(x => `- [${x.kind === "beat" ? "planned beat" + (chIdx(f, x.ch) > -1 ? " for chapter " + (chIdx(f, x.ch) + 1) : "") : "open plot thread"}] ${cut(x.text, 400)}`).join("\n").slice(0, 8000);
   const secs = (f.secrets || []).filter(x => x.text.trim()).map(x => `- ${cut(x.text, 300)}${x.who.length ? ` (known by ${x.who.map(w => kName(f, w)).join(", ")})` : ""}`).join("\n").slice(0, 6000);
   const bonds = [...new Set((f.bonds || []).map(x => bdName(f, x)))].join("; ").slice(0, 3000);
-  const full = [], names = []; f.bible.filter(e => e.name).forEach(e => { const l = `[${e.type}] ${e.name}${entMeta(e, "aliases", f)}: ${cut(e.text || "", 600)}`; if (bUsed + l.length <= 30000) { bUsed += l.length; full.push(l); } else names.push(e.name); });
+  /* With edits on, entries go in whole, as they read in the current chapter, and those the author names go first. Only entries sent whole can be edited (o.shown), so nothing the model
+     couldn't see is ever overwritten. */
+  const full = [], names = [], cc = curCh(f), ci = cc ? f.chapters.indexOf(cc) : 0, isIn = o.edit && o.note ? entMatcher(f) : null, hq = isIn && mkHay(o.note, o.note), named = e => !!isIn && isIn(e, hq);
+  const list = f.bible.filter(e => e.name), cap = o.edit ? 60000 : 30000; if (isIn) list.sort((a, b) => named(b) - named(a));
+  list.forEach(e => {
+    const v = o.edit ? entSlot(f, e, ci, true) : null, t = o.edit ? (v ? v.text : e.text || "").trim() : e.text || "", whole = o.edit && t.length <= (named(e) ? 12000 : 2500);
+    const l = `[${e.type}] ${e.name}${entMeta(e, "aliases", f)}${o.edit && !whole ? " (only the start is shown: do not edit)" : ""}: ${whole ? t : cut(t, 600)}`;
+    if (bUsed + l.length <= cap) { bUsed += l.length; full.push(l); if (whole && o.shown) o.shown.set(e.id, { vid: v ? v.id : "", ch: v ? v.ch : "", old: t }); } else names.push(e.name);
+  });
   const system = "You are a careful story editor who finds what is missing from a fanfiction's story bible. You never pass off a guess as a fact.";
-  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE ENTRIES (these exist already; never suggest them again under any name):\n${full.join("\n") || "(empty)"}${names.length ? "\nAlso existing: " + names.join(", ").slice(0, 6000) : ""}
+  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE ENTRIES (these exist already; never add them again under any name):\n${full.join("\n") || "(empty)"}${names.length ? "\nAlso existing: " + names.join(", ").slice(0, 6000) : ""}
 
 SECRETS:\n${secs || "(none)"}
 
@@ -3305,10 +3380,10 @@ OUTLINE:\n${outs || "(none)"}
 
 CHAPTERS:\n${chs || "(nothing written yet)"}
 
-TASK: Suggest entries the bible is missing.${o.note ? ` The author asks for this, so suggest only what fits it: "${o.note}".` : ` Look for:
+TASK: Suggest ${o.edit ? "entries the bible is missing, and edits to entries it has" : "entries the bible is missing"}.${o.note ? ` The author asks for this, so suggest only what fits it: "${o.note}".${o.edit ? " If it is about changing entries, return only edits. What the author says there is true, even where the material says otherwise." : ""}` : ` Look for:
 1. People, places, abilities, groups and objects the material above uses in a way that matters, with no entry.
-${o.canon ? "2. Canon characters, places or rules that the outline or the next scenes will need soon.\n" : ""}${o.canon ? 3 : 2}. Points that this story's own setup leaves open, such as how two worlds or power systems fit together.`}
-Return ONLY a JSON array, with no prose and no code fences, the most useful first. There are two kinds of item.
+${o.canon ? "2. Canon characters, places or rules that the outline or the next scenes will need soon.\n" : ""}${o.canon ? 3 : 2}. Points that this story's own setup leaves open, such as how two worlds or power systems fit together.${o.edit ? "\n" + (o.canon ? 4 : 3) + ". Existing entries that the chapters contradict, or that lack a lasting fact later scenes need. Leave entries that are only worded differently." : ""}`}
+Return ONLY a JSON array, with no prose and no code fences, the most useful first. There are ${o.edit ? "three" : "two"} kinds of item.
 
 ENTRY:
 - "action": "add"
@@ -3326,15 +3401,31 @@ QUESTION (a rule or fact that only the author can decide, which the material lea
 - "name": a short entry name, such as "Aura and Quirks"
 - "question": one specific question, under 25 words
 - "reason": under 12 words
-
-Rules: never invent. ${o.canon ? "Use canon only where you are sure of it, and leave out details you are not sure of. Where this story differs from canon, the story wins; never state canon events that the premise changes or that may not have happened yet in this story." : "Use only the material above, never your own knowledge of the original work."} Ask a question instead of deciding how this story's worlds or powers combine. Don't ask what the material already answers. Leave out unnamed people and trivial one-scene extras. ${WEAPON_RULE} Don't put a secret from the list in an entry's text. Words like Father, Mom or Sister mean someone different depending on who says them: never use one as a name or alias.${sharedLine(f)} At most 10 entries and 3 questions. If nothing useful is missing, return [].`;
+${o.edit ? `
+EDIT (a change to an existing entry):
+- "action": "edit"
+- "name": exactly the existing entry's name
+- "text": the entry's full new text. Keep every fact that still holds, in the author's wording where you can${o.note ? ", unless the author asks for less" : ""}
+- "source": ${o.note ? '"author" if the author asked for this change; ' : ""}"story" if the material above shows it${o.canon ? '; "canon" if it comes from your own knowledge of the original work' : ""}
+- "quote": for "story", 5 to 20 words copied exactly from the material above that show it; otherwise ""
+- "reason": what changes, under 12 words
+Leave out of "text" what stands in brackets after a name: aliases, pronouns, life status and the like are kept elsewhere. Never edit an entry marked as only partly shown.
+` : ""}
+Rules: never invent. ${o.canon ? "Use canon only where you are sure of it, and leave out details you are not sure of. Where this story differs from canon, the story wins; never state canon events that the premise changes or that may not have happened yet in this story." : "Use only the material above, never your own knowledge of the original work."} Ask a question instead of deciding how this story's worlds or powers combine. Don't ask what the material already answers. Leave out unnamed people and trivial one-scene extras. ${WEAPON_RULE} Don't put a secret from the list in an entry's text. Words like Father, Mom or Sister mean someone different depending on who says them: never use one as a name or alias.${sharedLine(f)} At most 10 entries${o.edit ? ", 10 edits" : ""} and 3 questions. If nothing useful ${o.edit ? "needs adding or changing" : "is missing"}, return [].`;
   return { system, user };
 }
-function sugItems(f, arr, canon) {
+function sugItems(f, arr, canon, shown, note) {   // shown: the entries that may be edited, from sugAsk
   const seen = new Set(), str = (x, n) => typeof x === "string" ? x.trim().slice(0, n) : "", words = n => nkey(n).split(/\s+/);
   const hay = [f.premise || "", ...f.chapters.map(c => c.text), ...f.chapters.map(c => c.summary || ""), ...(f.outline || []).map(x => x.text), ...(f.secrets || []).map(x => x.text)].join("\n\n");
-  let nq = 0, ne = 0;
+  let nq = 0, ne = 0, nx = 0; const done = new Set();
+  const edit = x => {
+    const e = typeof x.name === "string" && scanEntry(f, x.name, x.type || "character"), at = e && shown.get(e.id), text = str(x.text, 12000); if (!at || !text || done.has(e.id) || nx >= 10 || text === at.old) return null;
+    const quote = str(x.quote, 300), src = note && x.source === "author" ? "asked" : x.source === "canon" ? "canon" : quote && hasQuote(hay, quote) ? "story" : "unsure"; if (src === "canon" && !canon) return null; done.add(e.id); nx++;
+    const c = at.ch && f.chapters.find(y => y.id === at.ch), why = [str(x.reason, 120), c && `Edits the version from \u201c${c.title}\u201d`, text.length < at.old.length * .5 && "Much shorter than now"].filter(Boolean).join(". ");
+    return { ex: e, eid: e.id, vid: at.vid, edit: true, action: "update", type: e.type, name: e.name, aliases: "", old: at.old, text, pin: false, here: false, src, quote: src === "story" ? quote : "", reason: why, off: src !== "story" && src !== "asked" };
+  };
   return dropAmb(f, arr).map(x => {
+    if (shown && (x.action === "edit" || x.action === "update")) return edit(x);
     const name = x ? str(x.name, 80) : "", k = nkey(name); if (!k || seen.has(k) || !["add", "ask"].includes(x.action)) return null;
     const type = TYPES.includes(x.type) ? x.type : "lore"; if (scanEntry(f, name, type)) return null;
     const base = { action: "add", type, name, aliases: "", old: "", pin: false, here: false, quote: "", reason: str(x.reason, 120), off: true };
@@ -3345,30 +3436,28 @@ function sugItems(f, arr, canon) {
     return { ...base, text, src, near: near ? near.name : "", off: src !== "story" || !!near, quote: src === "story" ? quote : "", aliases: typeof x.aliases === "string" ? x.aliases.split(",").map(a => a.trim()).filter(a => a && !REL.test(a) && !findEntry(f.bible, a)).join(", ") : "" };
   }).filter(Boolean).sort((a, b) => (a.qn ? 2 : a.src === "story" ? 0 : 1) - (b.qn ? 2 : b.src === "story" ? 0 : 1));
 }
-async function suggestEntries(f) {
-  if (ctrl || fixCtrl) return setStatus("Wait for the current generation to finish.");
-  const st = S.settings, box = {}, model = (st.chatModel ?? defChat()).trim() || defChat();
-  if (await askChoice("Suggest entries", `${prettyModel(model)} (your chat model) compares your Bible with your chapters, outline and secrets, and suggests what\u2019s missing. You approve each one.`, [{ id: "no", label: "Cancel", cls: "g" }, { id: "go", label: "Suggest entries", cls: "b" }],
-    `<label>Anything in particular? (optional)</label><textarea data-k="note" rows="2" maxlength="500" aria-label="Anything in particular" placeholder="e.g. Class 1-A teachers, or places at U.A."></textarea>
-    <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;color:var(--ink)"><input type="checkbox" data-k="canon" ${st.sugCanon !== false ? "checked" : ""}><span>Include canon facts<span class="mute" style="display:block">From the model\u2019s own knowledge, so check them before adding.</span></span></label>`, box) !== "go") return;
+async function runSuggest(f, box) {
+  const st = S.settings, model = (st.chatModel ?? defChat()).trim() || defChat();
   const key = S.settings.key.trim(); if (!key) return needKey();
-  st.sugCanon = box.canon; save(); const note = String(box.note || "").trim().replace(/\s+/g, " ");
+  st.sugCanon = box.canon; st.sugEdit = box.edit; save(); const shown = box.edit ? new Map() : null; const note = String(box.note || "").trim().replace(/\s+/g, " ");
   if (!note && !f.premise.trim() && !f.chapters.some(c => c.text.trim() || c.summary.trim()) && !(f.outline || []).length) return setStatus("There\u2019s nothing to go by yet. Add a premise or a chapter, or say what you want.", "info");
-  const { system, user } = sugAsk(f, { note, canon: box.canon }), cg = await costGate(model, estTok(system) + estTok(user), 1800, 1, "This entry suggestion"); if (!cg.ok) return;
+  const { system, user } = sugAsk(f, { note, canon: box.canon, edit: box.edit, shown }), cg = await costGate(model, estTok(system) + estTok(user), box.edit ? 2600 : 1800, 1, "This entry suggestion"); if (!cg.ok) return;
   if (!live(f) || ctrl || fixCtrl) return setStatus("Something changed before sending. Try again.");
-  setFix(new AbortController()); setStatus(`Looking for missing entries (${model.split("/").pop()})${cg.txt}`, "persist", { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() });
+  setFix(new AbortController()); setStatus(`${box.edit ? "Looking for entries to add or edit" : "Looking for missing entries"} (${model.split("/").pop()})${cg.txt}`, "persist", { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() });
   try {
     const arr = parseBibleJson(await aiText(model, key, system, user, 8000, fixCtrl.signal)); setFix(null); if (!live(f)) return setStatus("This fic was updated from another tab. Try again.");
-    const items = sugItems(f, arr, box.canon); if (!items.length) return setStatus("No missing entries found.", "info");
+    const items = sugItems(f, arr, box.canon, shown, note); if (!items.length) return setStatus(box.edit ? "Nothing to add or change." : "No missing entries found.", "info");
     setStatus(`${items.length} suggestion${items.length === 1 ? "" : "s"} ready.`);
-    const picked = await reviewBible(items, f, null, { title: "Suggested entries", intro: "Tick what you want and edit it first if needed. Only what was found in your story starts ticked. Entries apply to the whole story; to start one later, open it and set its Timeline." });
-    if (!picked || !picked.length) return setStatus("No entries added.");
+    const picked = await reviewBible(items, f, null, { title: "Suggested entries", intro: "Tick what you want and edit it first if needed. Only what you asked for or was found in your story starts ticked. New entries apply to the whole story; to start one later, open it and set its Timeline." });
+    if (!picked || !picked.length) return setStatus("Nothing was changed.");
     if (!live(f)) return setStatus("This fic was updated from another tab. Try again.");
-    const add = picked.filter(it => !findEntry(f.bible, it.name)).map(it => ({ id: uid(), name: it.name, type: it.type, aliases: it.aliases, pin: false, cs: false, text: it.text })), redraw = () => { if (tab === "bible") { const y = $("main").scrollTop; render(); $("main").scrollTop = y; } else updCtx(); };
-    if (!add.length) return setStatus("Those entries are already in the Bible.", "info");
-    f.bible.unshift(...add); save(true); redraw();
-    const ids = new Set(add.map(e => e.id));
-    setStatus(`Added ${add.length} entr${add.length === 1 ? "y" : "ies"}.`, "info", { label: "Undo", fn: () => { f.bible = f.bible.filter(e => !ids.has(e.id)); save(true); redraw(); setStatus("Entries removed."); } });
+    const add = picked.filter(it => !it.edit && !findEntry(f.bible, it.name)).map(it => ({ id: uid(), name: it.name, type: it.type, aliases: it.aliases, pin: false, cs: false, text: it.text })), redraw = () => { if (tab === "bible") { const y = $("main").scrollTop; render(); $("main").scrollTop = y; } else updCtx(); };
+    // An entry that was changed by hand while the review was open is left alone.
+    const at = it => { const e = f.bible.find(y => y.id === it.eid); return !e ? null : it.vid ? (e.vers || []).find(v => v.id === it.vid) || null : e; }, edits = picked.filter(it => it.edit), did = edits.filter(it => { const t = at(it); return t && (t.text || "").trim() === it.old && it.text !== it.old; });
+    if (!add.length && !did.length) return setStatus(edits.length ? "Those entries have changed since, so nothing was edited." : "Those entries are already in the Bible.", "info");
+    const was = did.map(it => [it, at(it).text]); did.forEach(it => { at(it).text = it.text; }); f.bible.unshift(...add); save(true); redraw();
+    const ids = new Set(add.map(e => e.id)), q = (n, w) => n ? `${w} ${n} entr${n === 1 ? "y" : "ies"}` : "", msg = [q(add.length, "added"), q(did.length, "edited")].filter(Boolean).join(", "), left = edits.length - did.length;
+    setStatus(msg[0].toUpperCase() + msg.slice(1) + "." + (left ? ` ${left} left alone.` : ""), "info", { label: "Undo", fn: () => { f.bible = f.bible.filter(e => !ids.has(e.id)); let kept = 0; was.forEach(([it, t]) => { const x = at(it); if (x && x.text === it.text) x.text = t; else kept++; }); save(true); redraw(); setStatus("Undone." + (kept ? ` ${kept} you changed since ${kept === 1 ? "was" : "were"} left alone.` : "")); } });
   } catch (e) { const ab = e.name === "AbortError"; setStatus(ab ? "Stopped. The Bible is unchanged." : "Couldn't suggest entries: " + e.message, ab ? "info" : "err"); } finally { setFix(null); }
 }
 /* ---------- Update Bible from a chat reply ----------
@@ -3472,9 +3561,9 @@ async function chatToBible(f, x) {
   if (ctrl || fixCtrl || chatCtrl) return setStatus("Wait for the current generation to finish.");
   const c = f.chapters.find(y => y.id === msgCh(f, x)) || curCh(f); if (!c) return setStatus("Add a chapter first.");
   const model = (S.settings.chatModel ?? defChat()).trim() || defChat(), box = {};
-  const a = await askChoice("Update Bible from this reply", `${prettyModel(model)} (your chat model) turns what you settled here into changes to your entries, looks, secrets, bonds, status, outline and story clock. You approve each one before anything is saved.`,
+  const a = await askChoice("Update Bible from this reply", `${prettyModel(model)} turns what you settled here into Bible and outline changes. You approve each one.`,
     [{ id: "no", label: "Not now", cls: "g" }, { id: "go", label: "Suggest changes", cls: "b" }],
-    `<label>Chapter these changes belong to</label><select data-k="ch" aria-label="Chapter these changes belong to">${chOpts(f, c.id)}</select>
+    `<label>Which chapter is this about?</label><select data-k="ch" aria-label="Which chapter is this about?">${chOpts(f, c.id)}</select><div class="mute" style="margin-top:4px;font-size:13px">Facts that start here aren\u2019t used in earlier chapters.</div>
     <label>Anything to add or leave out? (optional)</label><textarea data-k="note" rows="2" maxlength="1000" aria-label="Anything to add or leave out" placeholder="e.g. Go with the second idea. Skip the part about Yang"></textarea>`, box);
   if (a !== "go" || !live(f) || !f.chat.includes(x)) return;
   return suggestBible(f, f.chapters.find(y => y.id === box.ch) || c, { chat: chatTalk(f, x), note: String(box.note || "").trim(), time: true, send: false, sec: true, out: true, stat: true, view: true, clock: true });
@@ -4254,7 +4343,7 @@ async function memoryDialog(f, chs, o = {}) {
   return new Promise(res => {
     const d = document.createElement("dialog"); d.className = "ask";
     const chk = (id, on, label, sub) => `<label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;color:var(--ink)"><input type="checkbox" data-o="${id}" ${on ? "checked" : ""} ${key ? "" : "disabled"} style="width:auto;margin:4px 0 0"><span><span data-lab="${id}">${label}</span><span class="mute" data-sub="${id}" style="display:block;font-size:13px">${sub}</span></span></label>`;
-    d.innerHTML = `<h3>Build memory</h3>
+    d.innerHTML = `<h3>Build from your chapters</h3>
       <p class="mute" style="margin:0;font-size:14px;line-height:1.5">${o.count ? `Imported ${o.count} chapter${o.count === 1 ? "" : "s"} (${(o.words || 0).toLocaleString()} words). ` : ""}When you continue the story, the AI only sees chapter summaries and Bible entries for the earlier chapters. Building them now lets it carry on accurately. You review everything before it is saved to the Bible.</p>
       ${o.undo ? `<div class="row" style="margin:8px 0 0"><button class="g" type="button" data-u="1">Undo import</button></div>` : ""}
       ${chk("sum", needSum.length > 0, "Summarize each chapter", `${needSum.length} missing or out of date \u00b7 ${esc(costTxt("sum"))}`)}
@@ -4262,7 +4351,7 @@ async function memoryDialog(f, chs, o = {}) {
       ${chk("hist", false, hj ? "Continue the story timeline" : "Build the full story timeline", histSub)}
       ${jobOk ? `<div class="row" style="margin:4px 0 0 28px"><button class="g" type="button" data-fresh="1">Start the Bible draft over</button></div>` : ""}
       ${chk("ps", !f.premise.trim() || !f.style.trim(), "Draft premise and style notes", `Style notes help it keep your voice \u00b7 ${esc(costTxt("ps"))}`)}
-      <p class="mute" style="margin:12px 0 0;font-size:13px">${key ? `Uses your chat model (${esc(model.split("/").pop())}). Costs are estimates.` : `Add your ${esc(provName())} key in Settings to use these. You can run this later from Bible \u2192 \u22ef \u2192 Build from all chapters.`}</p>
+      <p class="mute" style="margin:12px 0 0;font-size:13px">${key ? `Uses your chat model (${esc(model.split("/").pop())}). Costs are estimates.` : `Add your ${esc(provName())} key in Settings to use these. You can run this later from Bible \u2192 Update Bible with AI \u2192 Whole story.`}</p>
       <div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="skip">${key ? "Not now" : "Close"}</button><button class="b" type="button" data-v="go" ${key ? "" : "disabled"}>Start</button></div>`;
     document.body.appendChild(d);
     const refreshBible = () => { d.querySelector('[data-lab="bible"]').textContent = resume ? "Continue the earlier Bible draft" : "Draft Bible entries from the chapters"; d.querySelector('[data-sub="bible"]').innerHTML = bibleSub(); };
@@ -4296,7 +4385,7 @@ async function buildMemory(f, o) {
   if (o.hist) { const hj = histCache.get(f.id); parts.push(memEstimate(o.chs.filter(c => !(hj && hj.log[c.id] && hj.log[c.id].sig === hashStr(c.text))), needSum, "hist")); }
   if (o.ps) parts.push(memEstimate(o.chs, needSum, "ps"));
   const cg = await costGate(model, parts.reduce((n, p) => n + p.inTok, 0), parts.reduce((n, p) => n + p.outTok, 0), 1, "Building memory"); if (!cg.ok) return;
-  if (!live(f) || o.chs.some(c => !f.chapters.includes(c))) return setStatus("This fic was updated from another tab. Open Build from all chapters again.");
+  if (!live(f) || o.chs.some(c => !f.chapters.includes(c))) return setStatus("This fic was updated from another tab. Open \u201cUpdate Bible with AI\u201d again.");
   const stop = { label: "Stop", fn: () => fixCtrl && fixCtrl.abort() }, report = [];
   let stopped = false, histUndo = null;
   try {
@@ -4432,7 +4521,9 @@ function updCtx() {
   const at = f.chapters.indexOf(c), nchk = staleLinks(f).filter(l => chIdx(f, l.ch) <= at).length;
   const n = x.names, q = (k, one, many) => k + " " + (k === 1 ? one : many);
   // What needs a look, most important first. The line shows the first one and how many more there are. The Context sheet lists them all.
+  const gone = chTail(c.text)[1], blind = !headKnown(c, gone);
   const warns = [
+    blind && `the first ${words(gone).toLocaleString()} words of this chapter aren\u2019t sent`,
     x.sumOut.length && (x.recap || !x.sumCut ? q(x.sumOut.length, "earlier chapter didn\u2019t fit", "earlier chapters didn\u2019t fit") : `${x.nsum - x.sumCut} of ${x.nsum} chapter summaries sent`),
     x.unsum && q(x.unsum, "earlier chapter needs a summary", "earlier chapters need summaries"),
     x.nstale && q(x.nstale, "summary is out of date", "summaries are out of date"),
@@ -4457,13 +4548,15 @@ function updCtx() {
     x.nsrc && q(x.nsrc, "source", "sources") + " (~" + (x.srcTok / 1000).toFixed(1) + "K tokens)"
   ].filter(Boolean).join(" \u00b7 ");
   const cxA = warns.length ? warns[0] : (x.povHere ? "POV at the end: " : "POV: ") + (x.pov || "not set") + " \u00b7 " + (n.length ? q(n.length, "Bible entry", "Bible entries") : "no Bible entries used");
+  const nx = $("nxt"); if (nx) nx.hidden = $("ins").value.trim() === (c.next || "").trim() && insMode !== "min";
+  el.closest(".cmd-top").classList.toggle("warned", warns.length > 0);
   el.innerHTML = `<span class="cx1">${esc(cxA)}</span>${warns.length > 1 ? `<span class="cxn"> \u00b7 ${warns.length - 1} more</span>` : ""}`;
   drawPovs(f, c);
   el.style.color = warns.length ? "var(--warn)" : "";
   el.style.cursor = "pointer"; el.setAttribute("role", "button"); el.title = "Tap to see what the model gets"; keyTap(el);
   el.onclick = () => {
     const L = (h, a) => `<div class="mute" style="margin-top:10px"><b>${h}</b></div><div style="font-size:14px">${a.length ? a.map(esc).join(", ") : "none"}</div>`;
-    const pick = {}; askChoice("Context for this chapter", `Bible: ${x.used.toLocaleString()} of ${x.cap.toLocaleString()} characters used.`, (x.sumOut.length || x.recapOld ? [{ id: "cond", label: x.recap ? "Update story so far" : "Condense early chapters", cls: "g" }] : []).concat([{ id: "ok", label: "Close", cls: "b" }]), (warns.length ? `<div class="mute"><b>To check</b></div><ul class="cxl">${warns.map(w => `<li>${esc(w[0].toUpperCase() + w.slice(1))}</li>`).join("")}</ul>` : "") + `<div class="mute" style="margin-top:10px"><b>Sent in all</b></div><div style="font-size:14px">${esc(sentTxt)}</div><details class="more"><summary>How entries are picked</summary><div class="mute">Matching reads the end of this chapter and the previous one, your instruction, the next idea, goals, and summaries. A weapon is sent along with its owner when its first sentence says whose it is.</div></details>` + (x.recap ? L("Story so far, condensed" + (x.recapOld ? " (out of date)" : ""), [x.recap]) : "") + (x.unsum ? `<div style="font-size:14px">${x.unsum} earlier chapter${x.unsum === 1 ? " has" : "s have"} no summary, so the model only sees a short ending for ${x.unsum === 1 ? "it" : "each"}. Add summaries in Chapters.</div>` : "") + (x.sumOut.length ? L("Earlier chapters left out: no room", x.sumOut) : "") + skipHtml(x) + (x.droppedNames.length ? L("Left out: no room", x.droppedNames) : "") + (x.short.length ? L("Shortened to fit", x.short) : "") + (x.dropped || x.short.length || x.sumOut.length ? `<div class="mute" style="font-size:13px;margin-top:4px">For more room, raise Context size under Advanced in the generation settings.</div>` : "") + L("Not triggered", x.idle) + (x.held.length ? L("Held until a later chapter", x.held) : "") + (x.sec.items.length ? L("Secrets in this scene", x.sec.items) : "") + (x.sec.bare.length ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">The reader finds this out here, but no earlier chapter has a clue: ${x.sec.bare.map(esc).join("; ")}. Add clues in the Bible tab, under Secrets.</div>` : "") + (x.voice.names.length ? L("Voices", x.voice.names) : "") + (x.voice.cut ? `<div class="mute" style="margin-top:6px">${x.voice.cut} voice(s) left out to save space.</div>` : "") + (x.bonds.names.length ? L("How they see each other", x.bonds.names) : "") + (x.bonds.cut ? `<div class="mute" style="margin-top:6px">${x.bonds.cut} view(s) left out to save space.</div>` : "") + (x.pov ? L("Point of view", [x.pov]) : "") + (x.clock ? L("Story clock", [x.clock]) : "") + (x.stat.names.length ? L("Status sent for", x.stat.names) : "") + (x.stat.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.stat.cut} character status${x.stat.cut === 1 ? "" : "es"} didn\u2019t fit. The most recent ones were sent.</div>` : "") + (x.sec.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.sec.cut} secret${x.sec.cut === 1 ? "" : "s"} didn\u2019t fit.</div>` : "") + (x.sec.short ? `<div class="mute" style="margin-top:6px">Clues shortened to fit in ${x.sec.short} secret${x.sec.short === 1 ? "" : "s"}.</div>` : "") + (x.stat.stale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">Some of that status came from a chapter that has changed since. Update it in the Bible tab, under Status.</div>` : "") + (x.stat.aged && x.stat.aged.length ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">These statuses were set several chapters ago, though the character has come up since: ${x.stat.aged.map(esc).join(", ")}. Check them in the Bible tab, under Status.</div>` : "") + (x.sec.idle.length ? L("Secrets not in this scene", x.sec.idle) : "") + (nchk ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${nchk} story note(s) came from chapters you have changed since. Review them at the top of the Bible tab.</div>` : "") + (x.plan.length ? L("Outline", x.plan) : "") + (x.planCut ? `<div class="mute" style="margin-top:6px">${x.planCut} outline item(s) left out to save space.</div>` : "") + (x.nstale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${x.nstale} earlier chapter(s) changed since they were summarized. Update them in Chapters.</div>` : ""), pick).then(v => { if (v === "cond") setTimeout(() => sofMake(f, f.chapters.slice(0, f.chapters.indexOf(c))), 0); const was = (c.skip || []).join(), nx = (c.skip || []).filter(id => !(("sk:" + id) in pick)).concat(Object.keys(pick).filter(k => k.startsWith("sk:") && !pick[k]).map(k => k.slice(3))); if (nx.join() !== was) { if (nx.length) c.skip = nx; else delete c.skip; save(); updCtx(); setStatus(nx.length ? "Left out of \u201c" + c.title + "\u201d only." : "Everyone is sent again."); } });
+    const pick = {}; askChoice("Context for this chapter", `Bible: ${x.used.toLocaleString()} of ${x.cap.toLocaleString()} characters used.`, (x.sumOut.length || x.recapOld ? [{ id: "cond", label: x.recap ? "Update story so far" : "Condense early chapters", cls: "g" }] : []).concat([{ id: "ok", label: "Close", cls: "b" }]), (warns.length ? `<div class="mute"><b>To check</b></div><ul class="cxl">${warns.map(w => `<li>${esc(w[0].toUpperCase() + w.slice(1))}</li>`).join("")}</ul>` : "") + `<div class="mute" style="margin-top:10px"><b>Sent in all</b></div><div style="font-size:14px">${esc(sentTxt)}</div><details class="more"><summary>How entries are picked</summary><div class="mute">Matching reads the end of this chapter and the previous one, your instruction, the next idea, goals, and summaries. A weapon is sent along with its owner when its first sentence says whose it is.</div></details>` + (blind ? `<div style="font-size:14px;margin-top:10px;color:var(--warn)">This chapter is longer than the context size, and no summary covers its start. Tap Generate and choose Prepare, use Summarize under Tools, or raise Context size under Advanced in the generation settings.</div>` : gone ? `<div style="font-size:14px;margin-top:10px">The first ${words(gone).toLocaleString()} words of this chapter are sent as its summary.</div>` : "") + (x.recap ? L("Story so far, condensed" + (x.recapOld ? " (out of date)" : ""), [x.recap]) : "") + (x.unsum ? `<div style="font-size:14px">${x.unsum} earlier chapter${x.unsum === 1 ? " has" : "s have"} no summary, so the model only sees a short ending for ${x.unsum === 1 ? "it" : "each"}. Add summaries in Chapters.</div>` : "") + (x.sumOut.length ? L("Earlier chapters left out: no room", x.sumOut) : "") + skipHtml(x) + (x.droppedNames.length ? L("Left out: no room", x.droppedNames) : "") + (x.short.length ? L("Shortened to fit", x.short) : "") + (x.dropped || x.short.length || x.sumOut.length ? `<div class="mute" style="font-size:13px;margin-top:4px">For more room, raise Context size under Advanced in the generation settings.</div>` : "") + L("Not triggered", x.idle) + (x.held.length ? L("Held until a later chapter", x.held) : "") + (x.sec.items.length ? L("Secrets in this scene", x.sec.items) : "") + (x.sec.bare.length ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">The reader finds this out here, but no earlier chapter has a clue: ${x.sec.bare.map(esc).join("; ")}. Add clues in the Bible tab, under Secrets.</div>` : "") + (x.voice.names.length ? L("Voices", x.voice.names) : "") + (x.voice.cut ? `<div class="mute" style="margin-top:6px">${x.voice.cut} voice(s) left out to save space.</div>` : "") + (x.bonds.names.length ? L("How they see each other", x.bonds.names) : "") + (x.bonds.cut ? `<div class="mute" style="margin-top:6px">${x.bonds.cut} view(s) left out to save space.</div>` : "") + (x.pov ? L("Point of view", [x.pov]) : "") + (x.clock ? L("Story clock", [x.clock]) : "") + (x.stat.names.length ? L("Status sent for", x.stat.names) : "") + (x.stat.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.stat.cut} character status${x.stat.cut === 1 ? "" : "es"} didn\u2019t fit. The most recent ones were sent.</div>` : "") + (x.sec.cut ? `<div class="mute" style="margin-top:6px;color:var(--warn)">${x.sec.cut} secret${x.sec.cut === 1 ? "" : "s"} didn\u2019t fit.</div>` : "") + (x.sec.short ? `<div class="mute" style="margin-top:6px">Clues shortened to fit in ${x.sec.short} secret${x.sec.short === 1 ? "" : "s"}.</div>` : "") + (x.stat.stale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">Some of that status came from a chapter that has changed since. Update it in the Bible tab, under Status.</div>` : "") + (x.stat.aged && x.stat.aged.length ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">These statuses were set several chapters ago, though the character has come up since: ${x.stat.aged.map(esc).join(", ")}. Check them in the Bible tab, under Status.</div>` : "") + (x.sec.idle.length ? L("Secrets not in this scene", x.sec.idle) : "") + (nchk ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${nchk} story note(s) came from chapters you have changed since. Review them at the top of the Bible tab.</div>` : "") + (x.plan.length ? L("Outline", x.plan) : "") + (x.planCut ? `<div class="mute" style="margin-top:6px">${x.planCut} outline item(s) left out to save space.</div>` : "") + (x.nstale ? `<div style="margin-top:10px;font-size:14px;color:var(--warn)">${x.nstale} earlier chapter(s) changed since they were summarized. Update them in Chapters.</div>` : ""), pick).then(v => { if (v === "cond") setTimeout(() => sofMake(f, f.chapters.slice(0, f.chapters.indexOf(c))), 0); const was = (c.skip || []).join(), nx = (c.skip || []).filter(id => !(("sk:" + id) in pick)).concat(Object.keys(pick).filter(k => k.startsWith("sk:") && !pick[k]).map(k => k.slice(3))); if (nx.join() !== was) { if (nx.length) c.skip = nx; else delete c.skip; save(); updCtx(); setStatus(nx.length ? "Left out of \u201c" + c.title + "\u201d only." : "Everyone is sent again."); } });
   };
 }
 
@@ -4609,7 +4702,7 @@ function undoGen(c) {
   if (ctrl || !canUndo(c.id)) return false;
   const st = getStack(c.id);
   povStash(c.id); st.redo.push(c.text);
-  c.text = st.undo.pop(); plSync(c);
+  c.text = st.undo.pop(); plSync(c); insUndo(c);
   save(true); paintEditor(c); syncBusy(c.id);
   setStatus("Undid last change.", "info", { label: "Redo", fn: () => redoGen(c) });
   return true;
@@ -4618,7 +4711,7 @@ function redoGen(c) {
   if (ctrl || !canRedo(c.id)) return false;
   const st = getStack(c.id);
   povStash(c.id); st.undo.push(c.text);
-  c.text = st.redo.pop(); plSync(c);
+  c.text = st.redo.pop(); plSync(c); insUndo(c, true);
   save(true); paintEditor(c); syncBusy(c.id);
   setStatus("Redid change.");
   return true;
@@ -4840,17 +4933,18 @@ async function fetchOR(body, key, signal) {
 }
 
 async function streamOR(body, key, signal, onDelta, onThink) {
-  const r = await fetchOR(body, key, signal); r.rec.out = 0;
-  try { return await readStream(r, signal, dl => { r.rec.out += dl.length; onDelta(dl); }, onThink); } finally { noteSpend(r.rec); }
+  let r = null; awake(true);
+  try { r = await fetchOR(body, key, signal); r.rec.out = 0; return await readStream(r, signal, dl => { r.rec.out += dl.length; onDelta(dl); }, onThink); } finally { awake(false); if (r) noteSpend(r.rec); }
 }
 async function readStream(r, signal, onDelta, onThink) {
   const rd = r.body.getReader(), dec = new TextDecoder();
-  let buf = "", finish = null, err = null;
+  let buf = "", finish = null, err = null, ended = false, any = false;
   const proc = ln => {
     const t = ln.trim();
     if (!t || t.startsWith(":") || !t.startsWith("data:")) return;
     const d = t.slice(5).trim();
-    if (!d || d === "[DONE]") return;
+    if (d === "[DONE]") ended = true;
+    if (!d || ended) return;
     let j; try { j = JSON.parse(d); } catch (e) { return; }
     if (j.error) { err = j.error.message || JSON.stringify(j.error).slice(0, 200); return; }
     if (j.usage && r.rec) r.rec.usage = j.usage;
@@ -4859,7 +4953,7 @@ async function readStream(r, signal, onDelta, onThink) {
     if (!ch) return;
     if (ch.finish_reason) finish = ch.finish_reason;
     const dl = ch.delta && ch.delta.content;
-    if (dl) onDelta(dl);
+    if (dl) { any = true; onDelta(dl); }
     else if (onThink && ch.delta && (ch.delta.reasoning || ch.delta.reasoning_content || (ch.delta.reasoning_details || []).length)) onThink();
   };
   for (;;) {
@@ -4868,7 +4962,7 @@ async function readStream(r, signal, onDelta, onThink) {
     catch (e) {
       if (e && e.idle) throw e;
       if ((signal && signal.aborted) || (e && e.name === "AbortError")) throw e;
-      const ne = new Error("Connection dropped mid-reply. What arrived so far is kept. Check your network and try again."); ne.net = true; throw ne;
+      const ne = new Error("The connection dropped partway through."); ne.net = true; throw ne;
     }
     const { done, value } = chunk;
     if (done) break;
@@ -4881,14 +4975,26 @@ async function readStream(r, signal, onDelta, onThink) {
   buf += dec.decode();
   if (buf) proc(buf);
   if (err) throw new Error(err);
+  // A connection can also close without an error. A whole reply says that it has ended, so one that doesn't was cut short.
+  if (finish === "error" || (any && !finish && !ended)) { const ce = new Error(finish ? "The provider had a problem partway through." : "The connection closed before the reply was finished."); ce.net = true; throw ce; }
   return finish;
 }
+// Cut off, by the reply limit or by the provider's content filter.
+const isCut = fin => fin === "length" || fin === "content_filter";
+const cutSay = fin => fin === "length" ? "The reply hit its length limit." : "The provider\u2019s filter stopped the reply.";
+// A phone pauses a page that isn't on screen, timers and connection alike, so the wait only counts once the page has been back for a while.
+let seenAt = 0; document.addEventListener("visibilitychange", () => { seenAt = Date.now(); if (document.visibilityState === "visible" && awakeN) awakeAsk(); });
+// Keeps the screen on while a reply is coming in, where the browser allows it.
+let awakeN = 0, awakeL = null;
+function awakeAsk() { try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(w => { if (awakeN && (!awakeL || awakeL.released)) awakeL = w; else w.release(); }, () => {}); } catch (e) {} }
+function awake(on) { awakeN = Math.max(0, awakeN + (on ? 1 : -1)); if (on && awakeN === 1) awakeAsk(); else if (!awakeN && awakeL) { try { awakeL.release(); } catch (e) {} awakeL = null; } }
 function readIdle(rd) {
   return new Promise((res, rej) => {
-    const t = setTimeout(() => {
+    let t = 0; const late = () => {
+      const back = Date.now() - seenAt; if (document.visibilityState === "hidden" || back < 20000) { t = setTimeout(late, 20000); return; }
       try { rd.cancel(); } catch (e) {}
-      const ie = new Error("No data from " + provName() + " for " + Math.round(STREAM_IDLE_MS / 1000) + "s, so the reply was cut off. What arrived so far is kept. Try again, or pick a faster model."); ie.net = true; ie.idle = true; rej(ie);
-    }, STREAM_IDLE_MS);
+      const ie = new Error("No data from " + provName() + " for " + Math.round(STREAM_IDLE_MS / 1000) + "s, so the reply was cut off."); ie.net = true; ie.idle = true; rej(ie);
+    }; t = setTimeout(late, STREAM_IDLE_MS);
     rd.read().then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
   });
 }
@@ -4918,8 +5024,8 @@ async function runSelection(c, start, end, mode) {
   const selText = c.text.slice(start, end);
   const customIns = ($("ins")?.value || "").trim();
   if (mode === "custom" && !customIns) {
-    if (insMode === "min") { insMode = "norm"; render(); }
-    $("ins")?.focus();
+    if (insMode === "min") { insMode = "norm"; $("ins").hidden = false; $("insSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === insMode))); }
+    document.body.classList.remove("typing"); $("ins")?.focus();
     return setStatus("Type how you want to transform the selection in the instruction box first.");
   }
   const directives = {
@@ -4939,31 +5045,32 @@ async function runSelection(c, start, end, mode) {
   snapshot(c, "Before selection " + mode); pushUndo(c.id, origText);
   if ($("selBar")) $("selBar").hidden = true;
   ctrl = new AbortController(); runCh = c.id; syncBusy(c.id);
+  wipStart({ id: c.id, kind: "sel" });
   setStatus(`Rewriting selection (${words(selText)} words)…`, "persist");
-  let out = "";
+  // Shown in the editor as it arrives, but the chapter itself only changes at the end, so closing the app midway can't leave it half done.
+  let out = "", shown = c.text;
   const paint = mkPainter(() => {
     const t = $("txt");
-    if (t && t.dataset.c === c.id) { const st = t.scrollTop; t.value = c.text; t.scrollTop = st; }
+    if (ctrl && t && t.dataset.c === c.id) { const st = t.scrollTop; t.value = shown; t.scrollTop = st; }
   }, slowPaint(c));
   try {
     const finish = await streamOR(
       { model, stream: true, max_tokens: maxTok, temperature: clampModelTemp(model, getTemp()), ...extraParams(model, "gen", S.settings.think), messages: mkMsgs(model, ctx.system, [ctx.sysA, ctx.sysB], user) },
       key, ctrl.signal,
-      dl => { out += dl; c.text = pre + out.trimStart() + post; paint(); }
+      dl => { out += dl; shown = pre + out.trimStart() + post; paint(); wipTick(shown, out); }
     );
     if (!out.trim()) throw new Error("The model returned no text.");
+    if (isCut(finish)) { const ce = new Error(cutSay(finish)); ce.net = true; throw ce; }
     c.text = pre + out.trim() + post;
-    setStatus(finish === "length"
-      ? `Selection updated, but the model hit the token limit (${words(out).toLocaleString()} words). Check the end of the passage.`
-      : `Selection updated (${words(out).toLocaleString()} words).`, "info", { label: "Undo", fn: () => undoGen(c) });
+    setStatus(`Selection updated (${words(out).toLocaleString()} words).`, "info", { label: "Undo", fn: () => undoGen(c) });
   } catch (e) {
     // Never leave a half-written passage in the draft.
-    const ab = e.name === "AbortError";
-    c.text = origText;
+    const ab = e.name === "AbortError", piece = out.trim();
     const st = getStack(c.id); if (st.undo[st.undo.length - 1] === origText) st.undo.pop();
-    setStatus(ab ? "Stopped. The selection was left as it was." : "Error: " + e.message + " The selection was left as it was.", ab ? "info" : "err");
+    setStatus((ab ? "Stopped." : (e.net ? "" : "Error: ") + e.message) + " The selection was left as it was.", ab ? "info" : "err",
+      piece ? { label: "Use what arrived", fn: () => { if (ctrl || c.text !== origText) return setStatus("The chapter has changed since, so nothing was replaced."); pushUndo(c.id, origText); c.text = pre + piece + post; save(true); paintEditor(c); syncBusy(c.id); } } : null);
   } finally {
-    ctrl = null; runCh = null; pk(); save(true); paintEditor(c); syncBusy(c.id);
+    wipEnd(); ctrl = null; runCh = null; pk(); save(true); paintEditor(c); syncBusy(c.id);
   }
 }
 
@@ -4972,7 +5079,7 @@ let fixCtrl = null, fixMsg = null;
 // Long AI jobs (cleanup, Bible tidy/scan, Build memory, Correct draft) get a Stop control that stays on screen while they run,
 // so it can't be lost when the toast is tapped away or replaced by another message.
 function setFix(c) {
-  fixCtrl = c;
+  if (!!c !== !!fixCtrl) awake(!!c); fixCtrl = c;
   let bar = $("jobBar");
   if (!c) { if (bar) bar.hidden = true; return; }
   if (!bar) {
@@ -5042,7 +5149,7 @@ async function fixDraft(f, x, btn) {
     );
     const text = out.trim().replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
     if (!text) throw new Error("The model returned no text. Your draft is unchanged.");
-    if (finish === "length") throw new Error("Hit the token limit before finishing. Your draft is unchanged.");
+    if (isCut(finish)) throw new Error(cutSay(finish) + " Your draft is unchanged.");
     if (words(text) < words(target) * 0.45) throw new Error("The revision came back much shorter than your draft, so it was not applied.");
     if (text === target.trim()) throw new Error("The model returned the exact same text without changes.");
     const f2 = S.fics.find(k => k.id === fid), c2 = f2 && f2.chapters.find(k => k.id === cid);
@@ -5159,6 +5266,24 @@ function entCut(t, max) {
 const SUM_IN = 60000;
 let CH_WINDOW, BIBLE_CAP, SUM_CAP;
 const applyCaps = () => { [CH_WINDOW, BIBLE_CAP, SUM_CAP] = CTX_SIZES[S.settings.ctx] || CTX_SIZES.standard; };
+// What is sent of a long chapter: [the latest part, the start that doesn't fit].
+function chTail(text) {
+  if (text.length <= CH_WINDOW) return [text, ""];
+  let t = text.slice(-CH_WINDOW); const i = t.indexOf("\n\n"); if (i > -1 && i < 2000) t = t.slice(i + 2);
+  return [t, text.slice(0, text.length - t.length)];
+}
+// Does the chapter's summary cover the start that isn't sent? It may be older than the latest text, as long as nearly all of the missing part was there when it was made.
+function headKnown(c, head) {
+  if (!head.trim()) return true; if (!(c.summary || "").trim()) return false; if (typeof c.sumSig !== "string") return true;
+  const had = new Set(c.sumSig.split(" ")); let n = 0, all = 0; textSig(head).split(" ").forEach(x => { const w = +x.split(".")[1] || 0; all += w; if (had.has(x)) n += w; });
+  return n >= all * .85;
+}
+/* Room for a reply of about want words. Thinking counts against the same limit, and high effort may take 80% of it, so the story text needs five times its own size.
+   Gemini thinks by default. This is only a ceiling: nothing is paid for room that isn't used. */
+function genMax(want, model) {
+  const th = S.settings.think, base = Math.round(want * 2) + (th === "high" ? 6000 : 2500);
+  const g = th !== "off" && /^google\//i.test(canonModel(model)) ? 4000 : 0; return th === "high" ? Math.max(base + g, Math.round(want * 9.5)) : base + g;
+}
 const STOP = new Set(["the", "lady", "lord", "sir", "mrs", "miss", "dame", "king", "queen", "prince", "princess", "captain", "professor", "doctor", "old", "young", "little", "big"]);
 const TITLES = new Set("mr mrs ms miss mx dr doctor prof professor sir dame lady lord king queen prince princess emperor empress duke duchess baron baroness captain commander general colonel major lieutenant sergeant admiral agent officer detective inspector headmaster headmistress master mistress madam madame father mother brother sister uncle aunt president chancellor".split(" "));
 /* What in a text means an entry. low = forms that match in any case: the name, its aliases, the name without "The", and plurals of anything that isn't a character.
@@ -5218,20 +5343,21 @@ function shout(raw, x) {
   }
   return false;
 }
-const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/, _re = new Map();
+const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/;
 function has(hay, t, cs = false) {
   if (!hay.includes(t)) return false;
   if (CJK.test(t)) return true;
-  const key = (cs ? "1:" : "0:") + t;
-  let re = _re.get(key);
-  if (re === undefined) {
-    const escT = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    try { re = new RegExp("(^|[^\\p{L}\\p{N}])" + escT + "(?![\\p{L}\\p{N}])", cs ? "u" : "iu"); }
-    catch (e) { try { re = new RegExp("(^|\\W)" + escT + "(?!\\w)", cs ? "" : "i"); } catch (e2) { re = null; } }
-    if (_re.size > 8000) _re.clear();
-    _re.set(key, re);
-  }
-  return re ? re.test(hay) : hay.includes(t);
+  // A whole word: no letter or digit right before or after. Checked only where the word is, which is many times faster than a search pattern over a whole chapter.
+  // Without cs, both sides are already in lower case.
+  for (let i = hay.indexOf(t); i > -1; i = hay.indexOf(t, i + 1)) if (!wordCh(hay, i - 1, -1) && !wordCh(hay, i + t.length, 1)) return true;
+  return false;
+}
+const WORD_RX = /^[\p{L}\p{N}]/u;
+function wordCh(s, i, dir) {
+  if (i < 0 || i >= s.length) return false; const k = s.charCodeAt(i);
+  if (k < 128) return (k > 47 && k < 58) || (k > 64 && k < 91) || (k > 96 && k < 123);
+  if (dir < 0 && k >= 0xdc00 && k < 0xe000 && i > 0) i--;   // the second half of a character stored in two parts
+  return WORD_RX.test(s.slice(i, i + 2));
 }
 // The scene so far: back to the last scene break (a line of ***, ---, ~~~ or ###) before position at, at most 40,000 characters. Anyone named in it may still be there as "she" or "I".
 function sceneBack(t, at) {
@@ -5242,7 +5368,8 @@ function sceneBack(t, at) {
 /* Whose weapon it is: the characters its name or first sentence gives ("Fuyuko Daidai's weapon. ..."), by full name, first name or alias. Not by surname alone, which a whole family can share.
    en is the entry as it reads in this chapter; if that doesn't say, the entry's starting text is tried. */
 const WP_ASK = /\bweapons?\b/i;
-const ownNames = e => { const { ws } = nameParts(e.name), w = ws[0] || ""; return [straight(e.name).trim(), ws.join(" "), w.length > 1 && !STOP.has(w.toLowerCase()) && !PART_NO.has(w.toLowerCase()) ? w : "", ...String(e.aliases || "").split(",").map(a => straight(a).trim()).filter(a => a.length > 1 && !REL.test(a))].filter(Boolean); };
+const _own = new WeakMap(), ownNames = e => { const k = e.name + "|" + (e.aliases || ""), h = _own.get(e); if (h && h.k === k) return h.v; const v = ownNames1(e); _own.set(e, { k, v }); return v; };
+const ownNames1 = e => { const { ws } = nameParts(e.name), w = ws[0] || ""; return [straight(e.name).trim(), ws.join(" "), w.length > 1 && !STOP.has(w.toLowerCase()) && !PART_NO.has(w.toLowerCase()) ? w : "", ...String(e.aliases || "").split(",").map(a => straight(a).trim()).filter(a => a.length > 1 && !REL.test(a))].filter(Boolean); };
 const ownersIn = (f, t) => { t = straight(t); return f.bible.filter(e => e.type === "character" && (e.name || "").trim() && ownNames(e).some(n => has(t, n, true))).map(e => e.id); };
 function weaponOwners(f, en) {
   const first = t => { t = straight(t).trim(); const m = t.match(/^[\s\S]*?\p{L}{3}[^\s\p{L}]*[.!?](?=\s|$)/u); return (m ? m[0] : t).slice(0, 300); }, base = f.bible.find(x => x.id === en.id) || en;
@@ -5269,7 +5396,7 @@ function sofPick(f, before) {
 }
 // What the model gets about the chapters before this one: { recap, prev, sumOut }. The recap is only used when the full list doesn't fit.
 function earlier(f, before) {
-  const line = x => { const t = sofNote(x); return t ? "- " + t : ""; }, join = a => a.map(line).filter(Boolean).join("\n");
+  const line = x => { const t = sofNote(x); return t ? "- " + chLabel(x, before.indexOf(x)) + t.slice(x.title.length) : ""; }, join = a => a.map(line).filter(Boolean).join("\n");
   let list = before, prev = join(list), recap = null; const sumOut = [];
   if (prev.length <= SUM_CAP) return { prev, recap, sumOut };
   recap = sofPick(f, before); let cap = SUM_CAP;
@@ -5347,7 +5474,8 @@ function buildContext(f, c, extra, chat, all, span, talk) {
      The last reply only counts when the message itself names no one. */
   const typed = (e, t) => isIn0(e, mkHay(t, t)) || (!!talk && !!e.cs && (e.type === "character" ? ownNames(e) : [e.name]).some(n => (n || "").trim() && has(straight(t).toLowerCase(), straight(n).trim().toLowerCase())));
   const said = talk ? talk.user || "" : "", echo = talk && talk.reply && !f.bible.some(e => e.name && typed(e, extra)) ? talk.reply : "", tMemo = new Map(), inTalk = e => { if (!talk) return false; if (!tMemo.has(e)) tMemo.set(e, typed(e, extra) || typed(e, said) || (!!echo && isIn0(e, mkHay(echo)))); return tMemo.get(e); };
-  let relHit = null; const isIn = Object.assign((e, h) => isIn0(e, h) || (h === hay && inTalk(e)) || (h === hay && (relHit || (relHit = new Set([...relHits(f, body + "\n" + scene, [extra, notes].join("\n"), povE)].map(x => x.id)))).has(e.id)), { count: isIn0.count });
+  let relHit = null; const seenIn = new Map(), isIn = Object.assign((e, h) => { if (h !== hay || !e.id) return look(e, h); let v = seenIn.get(e.id); if (v === undefined) seenIn.set(e.id, v = look(e, h)); return v; }, { count: isIn0.count });   // asked many times for the same entry and text
+  const look = (e, h) => isIn0(e, h) || (h === hay && inTalk(e)) || (h === hay && (relHit || (relHit = new Set([...relHits(f, body + "\n" + scene, [extra, notes].join("\n"), povE)].map(x => x.id)))).has(e.id));
   const hay = mkHay([body, scene, prevEnd, extra, notes, edit ? "" : c.summary + " " + (isBack(f, idx) ? "" : lastSum)].join("\n"), (edit ? "" : extra + " ") + notes);
   const povs = segs.filter(x => x.v.pov).map(x => kEnt(f, x.v.pov) || { name: x.v.pov.name }), isPov = e => povs.some(pov => e.id ? e.id === pov.id : nkey(e.name) === nkey(pov.name));   // the point-of-view character is always in the scene, even when the text only says "I"
   const need = [], hit = [], held = [], at = idx < 0 || all ? 1e9 : idx;
@@ -5443,11 +5571,69 @@ const unsumSkip = new Set(), sofSkip = new Set();
 const LG_KEY = KEY + ".lastgen", LG_EDGE = 80;
 let lgMem = {};
 const lgAll = () => { try { return JSON.parse(localStorage.getItem(LG_KEY)) || lgMem; } catch (e) { return lgMem; } };
-function markGen(c, base, gen) {
+/* An instruction is used up once its text has been written, so the box is emptied and the same thing isn't asked for twice. It stays when the writing was stopped or cut off.
+   Undo puts it back, and Regenerate uses it again (it is kept with the passage, as i). */
+const insBack = new Map();
+function setIns(c, t) { c.ins = t; const x = $("txt"), b = $("ins"); if (b && x && x.dataset.c === c.id) b.value = t; updCtxSoon(); }
+function usedIns(c, before, ins) {
+  const x = $("txt"), b = $("ins"), now = b && x && x.dataset.c === c.id ? b.value : c.ins ?? c.next;
+  if (!ins || String(now || "").trim() !== ins) return;   // changed meanwhile: that one is for the next passage
+  insBack.set(c.id, { h: hashStr(before), i: ins }); setIns(c, "");
+}
+// The instruction of a passage that was cut off goes back in the box, so that writing on finishes it.
+function insKeep(c, ins) { const x = $("txt"), b = $("ins"), now = b && x && x.dataset.c === c.id ? b.value : c.ins; if (ins && !String(now || "").trim()) setIns(c, ins); }
+const keptSay = out => { const n = words(out); return n === 1 ? "The 1 word that arrived is kept." : `The ${n.toLocaleString()} words that arrived are kept.`; };
+function insUndo(c, redo) {
+  const b = insBack.get(c.id); if (!b) return; const cur = String(c.ins || "").trim();
+  if (!redo && !cur && hashStr(c.text) === b.h) setIns(c, b.i); else if (redo && cur === b.i && b.h !== hashStr(c.text)) setIns(c, "");
+}
+function markGen(c, base, gen, ins = "", cut = false) {
   const g = gen.trim(); if (!g) return;
   const all = lgAll(), keep = {}; S.fics.forEach(f => f.chapters.forEach(x => { if (all[x.id]) keep[x.id] = all[x.id]; }));
-  keep[c.id] = { n: base.length, h: hashStr(base), a: g.slice(0, LG_EDGE), z: g.slice(-LG_EDGE) };
+  keep[c.id] = { n: base.length, h: hashStr(base), a: g.slice(0, LG_EDGE), z: g.slice(-LG_EDGE), ...(ins ? { i: ins.slice(0, 4000) } : {}), ...(cut ? { cut: hashStr(c.text), w: words(g) } : {}) };
   lgMem = keep; try { localStorage.setItem(LG_KEY, JSON.stringify(keep)); } catch (e) {}
+}
+// The last passage, when it was cut off and the chapter hasn't changed since. Writing on then carries on with it.
+const cutOf = c => { const g = lgAll()[c.id]; return g && g.cut && g.cut === hashStr(c.text) ? g : null; };
+// Where to carry on from: the unfinished sentence at the end is dropped, because the model can't be relied on to finish it mid-word.
+function cutJoin(text, from) {
+  const t = text.trimEnd(), seg = t.slice(from), re = /[.!?\u2026]["'\u201d\u2019)\]*_]*(?=\s|$)/g; let m, end = -1; while ((m = re.exec(seg))) end = m.index + m[0].length;
+  if (end === seg.length && end > 0) return { keep: t, sep: "\n\n" };
+  const frag = end < 0 ? seg : seg.slice(end); if (frag.length > 400) return { keep: t, sep: " " };
+  return { keep: t.slice(0, from + Math.max(0, end)).trimEnd(), sep: end < 0 || /^\s*\n\s*\n/.test(frag) ? "\n\n" : " " };
+}
+const goOn = c => ({ label: "Continue", fn: () => { const f = S.fics.find(x => x.chapters.includes(c)); if (!f) return; if (tab !== "write" || fic() !== f || curCh(f) !== c) { S.cur = f.id; f.ch = c.id; tab = "write"; save(); render(); } run(c, "gen", 1); } });
+/* What is being written right now, kept in localStorage, so the next start can say what became of it if the app is closed midway.
+   { id: chapter, kind: gen | ins | sel, t, n, h: length and hash of the text before it, i: instruction, was: the text a regenerate replaced, out: the chapter with the unfinished text in it, nw: how many words of that are new, shut } */
+const WIP = KEY + ".wip.", WIP_MINE = WIP + uid(), WIP_OLD = 90000; let wip = null, wipAt = 0;
+const wipPut = () => { if (wip) try { localStorage.setItem(WIP_MINE, JSON.stringify(wip)); } catch (e) {} };
+function wipStart(o) { wip = { t: Date.now(), ...o }; wipAt = Date.now(); wipPut(); }
+function wipTick(out, got) { const n = Date.now(); if (!wip || n - wipAt < 3000) return; wipAt = wip.t = n; if (out !== undefined) { wip.out = out; wip.nw = words(got); } wipPut(); if (out === undefined) save(); }
+function wipEnd() { wip = null; try { localStorage.removeItem(WIP_MINE); } catch (e) {} }
+addEventListener("pagehide", () => { if (wip) { wip.shut = 1; wipPut(); } }); addEventListener("pageshow", () => { if (wip) { delete wip.shut; wipPut(); } });
+function wipCheck() {
+  let ks = []; try { ks = Object.keys(localStorage).filter(k => k.startsWith(WIP) && k !== WIP_MINE); } catch (e) {}
+  ks.forEach(k => {
+    let o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) {} if (!o || !o.id) { localStorage.removeItem(k); return; }
+    const left = WIP_OLD - (Date.now() - o.t); if (!o.shut && left > 0) { setTimeout(wipCheck, left + 1000); return; }   // another tab may still be writing
+    localStorage.removeItem(k); wipFound(o).catch(() => {});
+  });
+}
+async function wipFound(o) {
+  const f = S.fics.find(x => x.chapters.some(c => c.id === o.id)), c = f && f.chapters.find(x => x.id === o.id); if (!c) return;
+  const head = "The app closed while a reply was being written", paidN = " It may still have been billed.", name = `\u201c${c.title}\u201d`, W = t => { const n = words(t); return n.toLocaleString() + (n === 1 ? " word" : " words"); };
+  if (o.i && !String(c.ins || "").trim() && !(ctrl && runCh === c.id)) setIns(c, o.i);
+  if (o.kind !== "gen") {
+    if (!(o.out || "").trim()) return setStatus(`${head} in ${name}, so nothing was changed.${paidN}`, "persist", { label: "OK", fn: () => {} });
+    await ensureSnaps(c.id); const nx = snapAppend(snaps.get(c.id) || [], { t: o.t, why: o.kind === "sel" ? "Unfinished rewrite" : "Unfinished text at the cursor", text: o.out }); if (nx) snaps.set(c.id, nx); await save(true);
+    return setStatus(`${head}. ${name} is as it was, and a version with the ${o.nw === 1 ? "1 word" : o.nw.toLocaleString() + " words"} that arrived is in Version history.`, "persist", { label: "OK", fn: () => {} });
+  }
+  const mine = c.text.length >= o.n && hashStr(c.text.slice(0, o.n)) === o.h, got = mine ? c.text.slice(o.n).trim() : "";
+  const back = { label: "Old version back", fn: () => { snapshot(c, "Unfinished reply"); setChText(c, o.was); } };
+  if (!mine) return;
+  if (!got) { if (o.was) { c.text = o.was; await save(true); paintEditor(c); } return setStatus(`${head} in ${name}, before any text arrived.${o.was ? " Your text is as it was." : ""}${paidN}`, "persist", { label: "OK", fn: () => {} }); }
+  markGen(c, c.text.slice(0, o.n), got, o.i || "", true);
+  setStatus(`${head}. The ${W(got)} that arrived in ${name} ${words(got) === 1 ? "is" : "are"} kept.`, "persist", [goOn(c), o.was ? back : { label: "OK", fn: () => {} }]);
 }
 // { keep, gen, extra }: text before the passage, the passage, and anything written after it. null when it can't be found for certain.
 function lastPassage(c) {
@@ -5467,39 +5653,41 @@ async function preflight(f, c, model, ins, regen, n) {
   applyCaps();
   const at = f.chapters.indexOf(c), bf = at < 0 ? [] : f.chapters.slice(0, at), P = (k, one, many) => `${k.toLocaleString()} ${k === 1 ? one : many}`, startText = c.text;
   const missing = unsumSkip.has(f.id) ? [] : bf.filter(x => (!x.summary.trim() && words(x.text) >= 150) || sumStale(x)), nOld = missing.filter(x => x.summary.trim()).length, nNone = missing.length - nOld;
+  const gone = chTail(regen ? regen.keep : c.text)[1], self = !unsumSkip.has(f.id) && !headKnown(c, gone), todo = self ? missing.concat([c]) : missing;   // self: this chapter is too long to send whole
   const e = earlier(f, bf), out = e.sumOut.length, recapOld = !!e.recap && sofStale(f, e.recap);
   // New summaries are longer than the endings they replace, so the list may only stop fitting once they are written.
   const SUM_GUESS = 600, guess = x => missing.includes(x) ? x.title.length + 5 + SUM_GUESS : sofNote(x).length + 3, len = a => a.reduce((k, x) => k + guess(x), 0);
   const rc = sofPick(f, bf), later = !out && !recapOld && missing.length > 0 && len(bf) > SUM_CAP && (!rc || missing.some(x => sofHas(rc, x)) || len(bf.filter(x => !sofHas(rc, x))) + rc.text.length > SUM_CAP);
   const sof = !sofSkip.has(f.id) && (out > 0 || recapOld || later), opts = cands && !cands.busy ? cands.items.length : 0;
-  if (!missing.length && !sof && !opts) return { cost: null };
+  if (!todo.length && !sof && !opts) return { cost: null };
   await priceReady();
   const chatM = (S.settings.chatModel ?? defChat()).trim() || defChat(), keep = regen ? regen.keep : c.text, want = +($("len")?.value || S.settings.len) || 700;
   const inTok = estTok(buildContext(f, c, ins, false, false, [keep.length, keep.length]).system) + estTok(keep.slice(-CH_WINDOW)) + 400;
   const asIs = estCost(model, inTok, Math.round(want * 1.45), n), full = estCost(model, inTok + Math.round(Math.max(0, Math.min(SUM_CAP, len(bf)) - e.prev.length) / 4), Math.round(want * 1.45), n);
-  const ms = memEstimate([], missing, "sum"), si = sof ? Math.round(len(bf) / 4) + 500 : 0, prepCost = estCost(chatM, ms.inTok + si, ms.outTok + (sof ? 700 : 0));
-  const lim = parseFloat(S.settings.costWarn), th = Number.isFinite(lim) ? lim : 0.5, total = full === null ? null : full + (prepCost || 0), prep = missing.length > 0 || sof, high = th > 0 && (prep ? total : asIs) > th;
+  const ms = memEstimate([], todo, "sum"), si = sof ? Math.round(len(bf) / 4) + 500 : 0, prepCost = estCost(chatM, ms.inTok + si, ms.outTok + (sof ? 700 : 0));
+  const lim = parseFloat(S.settings.costWarn), th = Number.isFinite(lim) ? lim : 0.5, total = full === null ? null : full + (prepCost || 0), prep = todo.length > 0 || sof, high = th > 0 && (prep ? total : asIs) > th;
   if (!prep && !high) return await dropCands() ? { cost: null } : null;   // only the options to ask about
   const li = [
+    self && `This chapter is long, so the model won\u2019t see its first ${words(gone).toLocaleString()} words${c.summary.trim() ? ", and its summary is from before they were written" : ", and it has no summary"}.`,
     nNone && `${P(nNone, "earlier chapter has", "earlier chapters have")} no summary, so the model only sees a short ending for ${nNone === 1 ? "it" : "each"}.`,
     nOld && `${P(nOld, "chapter", "chapters")} changed after ${nOld === 1 ? "it was" : "they were"} summarized, so the model works from the old version.`,
     sof && out && `${P(out, "early chapter doesn\u2019t", "early chapters don\u2019t")} fit, so the model won\u2019t know what happened in ${out === 1 ? "it" : "them"}.`,
     sof && !out && recapOld && "Some chapters in the story so far have changed.",
     opts && `You have ${P(opts, "unused option", "unused options")}. ${opts === 1 ? "It" : "They"} will be discarded.`
   ].filter(Boolean);
-  const does = [missing.length && `${nNone ? "write" : "update"} ${P(missing.length, "summary", "summaries")}`, sof && (later ? "condense the oldest chapters if they no longer fit" : e.recap ? "update the story so far" : "condense the oldest chapters into a short \u201cstory so far\u201d")].filter(Boolean).join(", then ");
+  const does = [todo.length && `${nNone || (self && !c.summary.trim()) ? "write" : "update"} ${P(todo.length, "summary", "summaries")}`, sof && (later ? "condense the oldest chapters if they no longer fit" : e.recap ? "update the story so far" : "condense the oldest chapters into a short \u201cstory so far\u201d")].filter(Boolean).join(", then ");
   const cost = prep ? (total === null ? "" : `About ${fmtCost(total)} in all${prepCost === null ? ", not counting the preparation" : `, of which ${fmtCost(prepCost)} is the preparation`}.`) : `About ${fmtCost(asIs)}${n > 1 ? ` for ${n} options` : ""}.`;
   const a = await askChoice("Before you generate", "", [{ id: "no", label: "Cancel", cls: "g" }].concat(prep ? [{ id: "skip", label: "Generate as is", cls: "g" }] : [], [{ id: "go", label: prep ? "Prepare and generate" : "Generate", cls: "b" }]),
     `<ul class="pfl">${li.map(t => `<li>${esc(t)}</li>`).join("")}</ul>${prep ? `<div class="pfd"><b>Prepare</b> will ${esc(does)}, using ${esc(prettyModel(chatM))}. You can edit the results in Chapters.</div>` : ""}${cost ? `<div class="mute pfd"${high ? ' style="color:var(--warn)"' : ""}>${esc(cost)}${high ? ` That\u2019s above your ${fmtCost(th)} warning level.` : ""}</div>` : ""}${prep ? `<div class="mute pfd" style="font-size:13px">If you choose \u201cGenerate as is\u201d, you won\u2019t be asked about this again until you reopen the app.</div>` : ""}`);
-  if (a === "skip") { if (missing.length) unsumSkip.add(f.id); if (sof) sofSkip.add(f.id); return { cost: asIs }; }
+  if (a === "skip") { if (todo.length) unsumSkip.add(f.id); if (sof) sofSkip.add(f.id); return { cost: asIs }; }
   if (a !== "go") return null;
   if (!prep) return { cost: asIs };
   const same = () => live(f, c) && c.text === startText;
-  for (let k = 0; k < missing.length; k++) {
+  for (let k = 0; k < todo.length; k++) {
     if (!same() || ctrl || chatCtrl || fixCtrl) { setStatus("Something changed while preparing, so nothing was generated. Try again."); return null; }
-    setStatus(`Summarizing ${k + 1} of ${missing.length}: ${missing[k].title}`, "persist");
-    await run(missing[k], "sum", "force");
-    if (!missing[k].summary.trim() || sumStale(missing[k])) { setStatus("Summarizing did not finish, so nothing was generated. This chapter is unchanged." + (k ? ` ${P(k, "summary was", "summaries were")} saved.` : ""), "err"); return null; }
+    setStatus(`Summarizing ${k + 1} of ${todo.length}: ${todo[k].title}`, "persist");
+    await run(todo[k], "sum", "force");
+    if (!todo[k].summary.trim() || sumStale(todo[k])) { setStatus("Summarizing did not finish, so nothing was generated. This chapter is unchanged." + (k ? ` ${P(k, "summary was", "summaries were")} saved.` : ""), "err"); return null; }
   }
   if (sof && same()) { const e2 = earlier(f, bf); if ((e2.sumOut.length || (e2.recap && sofStale(f, e2.recap))) && !await sofMake(f, bf, null, true)) return null; }
   return { cost: total };
@@ -5510,7 +5698,7 @@ async function run(c, mode, nOverride, regen) {
   if (ctrl) { setStatus("Already generating. Stop it first."); return; }
   if (fixCtrl) { setStatus("A draft is being corrected. Wait for it to finish."); return; }
   const model = (mode === "sum" ? (S.settings.chatModel ?? defChat()).trim() : "") || $("mod").value;
-  const ins = mode === "gen" ? ($("ins")?.value || "").trim() : "";
+  const ins = mode === "gen" ? ($("ins")?.value || "").trim() || (regen && regen.ins) || "" : "";
   if (!model) { setStatus("Add at least one model in Settings first.", "err"); return; }
   const startText = c.text;
   if (regen && !startText.startsWith(regen.keep)) { setStatus("The chapter changed, so nothing was regenerated."); return; }
@@ -5528,7 +5716,9 @@ async function run(c, mode, nOverride, regen) {
 
   let system, parts, user, maxTok, temp, outEst = 0, ctx = null, rejText = "";
   const beat = mode === "gen" ? plTarget(c, regen) : null, freshAll = !!regen && !regen.keep.trim(), plan = beat ? { id: beat.id, fresh: freshAll } : null;
-  const keep = regen ? regen.keep : startText;
+  // Carrying on with a passage that was cut off. With an instruction that has changed, only the half sentence goes.
+  const cutG = mode === "gen" && n === 1 && !regen ? cutOf(c) : null, join = cutG && cutJoin(startText, cutG.n), more = !!cutG && ins === (cutG.i || "");
+  const keep = regen ? regen.keep : join ? join.keep : startText;
   if (mode === "sum") {
     applyCaps();
     system = "You are a careful story editor. Output only the summary, with no preamble."; parts = null;
@@ -5536,20 +5726,16 @@ async function run(c, mode, nOverride, regen) {
     maxTok = 2000; temp = 0.3;
   } else {
     { const gp = mode === "gen" ? povPara(c.text, keep.length) : c.text.length; ctx = buildContext(f, c, ins + (beat ? " " + beat.text : ""), false, false, [gp, gp]); } system = ctx.system; parts = [ctx.sysA, ctx.sysB];
-    const src = keep, want = +($("len")?.value || S.settings.len) || 700, idx = f.chapters.indexOf(c);
+    const src = keep, full = +($("len")?.value || S.settings.len) || 700, want = more ? Math.max(Math.min(200, full), full - (cutG.w || 0)) : full, idx = f.chapters.indexOf(c);
     if (regen) rejText = startText.slice(keep.length).trim();
     const goalTxt = (c.must && c.must.trim() ? "\nCHAPTER GOALS (honor these):\n" + c.must.trim() : "") + (c.goal > 0 ? `\nTarget length for the whole chapter: about ${c.goal} words (currently ${words(src)}). Pace toward it, but only close the chapter if the TASK asks you to.` : "");
-    let tail = src, head = "", carry = "", avoid = "";
-    if (tail.length > CH_WINDOW) {
-      tail = tail.slice(-CH_WINDOW);
-      const i = tail.indexOf("\n\n"); if (i > -1 && i < 2000) tail = tail.slice(i + 2);
-      head = c.summary.trim() ? `EARLIER IN THIS CHAPTER (summary; older text omitted):\n${c.summary.trim()}\n\n` : "(Earlier text in this chapter was omitted for length.)\n\n";
-    }
-    if (idx > 0 && src.length < 1500) { const pt = f.chapters[idx - 1].text.trim(); if (pt) carry = `END OF PREVIOUS CHAPTER:\n${pt.slice(-1200)}\n\n`; }
+    const [tail, gone] = chTail(src), empty = !src.trim(), name = `${idx + 1}, "${c.title}"`; let head = "", carry = "", avoid = "";
+    if (gone) head = c.summary.trim() ? `EARLIER IN THIS CHAPTER (summary; older text omitted):\n${c.summary.trim()}\n\n` : "(Earlier text in this chapter was omitted for length.)\n\n";
+    if (idx > 0 && src.length < 1500) carry = `END OF PREVIOUS CHAPTER:\n${lastBit(f.chapters[idx - 1].text)}\n\n`.replace("END OF PREVIOUS CHAPTER:\n\n\n", "");
     const rj = regen ? (rejText || (c.rejected && c.rejected.length ? c.rejected[c.rejected.length - 1].text : "")) : "";
     if (rj) avoid = `\n\nDISCARDED ATTEMPT (the author rejected this version; take a fresh angle, pacing, or phrasing and do not repeat it):\n${rj.slice(0, 2500)}`;
-    user = `${carry}${head}CURRENT CHAPTER${head ? " (most recent part)" : " SO FAR"}:\n${tail || "(empty)"}${avoid}\n\nTASK: ${beat ? plTask(c, beat, ins, freshAll) : ins || "Continue the story naturally."}${goalTxt}\nWrite about ${want} words. Continue directly from where the text ends; do not repeat or paraphrase the last lines. Do not wrap up, conclude the chapter, or add a moral unless the task asks for it.`;
-    maxTok = Math.round(want * 2) + (S.settings.think === "high" ? 6000 : 2500); temp = clampModelTemp(model, getTemp()); outEst = Math.round(want * 1.45);
+    user = `${carry}${head}CURRENT CHAPTER${head ? ` (${name}; most recent part)` : ` SO FAR (${name})`}:\n${tail || "(nothing written yet)"}${avoid}\n\nTASK: ${beat ? plTask(c, beat, ins, freshAll) : ins || (empty ? (idx > 0 ? "Open this chapter, following on from what came before." : "Open the story.") : "Continue the story naturally.")}${more && !empty ? "\nThe last passage was cut off partway through this task. Carry on from exactly where it stops and finish the task. Do not start it again." : ""}${goalTxt}\nWrite about ${want} words. ${empty ? "This is the start of the chapter: begin with the story text, with no title or heading" + (carry ? ", and do not repeat or retell the end of the previous chapter." : ".") : "Continue directly from where the text ends; do not repeat or paraphrase the last lines."} Do not wrap up, conclude the chapter, or add a moral unless the task asks for it.`;
+    maxTok = genMax(want, model); temp = clampModelTemp(model, getTemp()); outEst = Math.round(want * 1.45);
   }
   const inTok = estTok(system) + estTok(user);
   let costTxt = "";
@@ -5561,17 +5747,18 @@ async function run(c, mode, nOverride, regen) {
       snapshot(c, regen.why || "Before regenerate"); pushUndo(c.id, startText);
       if (rejText) { c.rejected = (c.rejected || []).concat([{ t: Date.now(), text: rejText.slice(-6000) }]).slice(-2); dirtyFx(f); }
       c.text = keep; save(true); paintEditor(c);
-    } else if (n === 1) { snapshot(c, "Before generate"); pushUndo(c.id, c.text); }
+    } else if (n === 1) { snapshot(c, "Before generate"); pushUndo(c.id, c.text); if (join) c.text = keep; }
   }
   if (mode === "sum") { const cg = await costGate(model, inTok, 300, 1, "This summary", nOverride === "force" ? Infinity : null); if (!cg.ok) return; costTxt = cg.txt; if (ctrl || fixCtrl) { setStatus("Already generating. Stop it first."); return; } }
-  if (mode === "gen" && n > 1) return runN(c, model, key, mkMsgs(model, system, parts, user), inTok, maxTok, temp, n, costTxt, regen ? { text: startText, keep } : null, plan);
+  if (mode === "gen" && n > 1) return runN(c, model, key, mkMsgs(model, system, parts, user), inTok, maxTok, temp, n, costTxt, regen ? { text: startText, keep } : null, plan, ins);
   ctrl = new AbortController(); runCh = c.id;
   syncBusy(c.id);
   setStatus((mode === "sum" ? `Summarizing (${model.split("/").pop()})` : "Writing") + `... (~${inTok.toLocaleString()} tokens in${costTxt}` + (ctx && ctx.unsum ? `; ${ctx.unsum} earlier chapter(s) have no summary` : "") + (ctx && ctx.dropped ? `; ${ctx.dropped} bible entries skipped by the cap` : "") + ")", "persist");
 
   let out = "";
   const undoAct = () => mode === "gen" && canUndo(c.id) ? { label: "Undo", fn: () => undoGen(c) } : null;
-  const base = c.text, sep = base && !/\s$/.test(base) ? "\n\n" : "";
+  const base = c.text, sep = base && !/\s$/.test(base) ? (join ? join.sep : "\n\n") : "";
+  if (mode === "gen") wipStart({ id: c.id, kind: "gen", n: base.length, h: hashStr(base), i: ins, ...(regen || join ? { was: startText } : {}) });
   const paint = mkPainter(() => {
     const t = $("txt"), p = $("txtPreview");
     if (t && t.dataset.c === c.id) {
@@ -5587,22 +5774,23 @@ async function run(c, mode, nOverride, regen) {
     const finish = mode === "sum" && c.text.trim().length > SUM_IN ? (out = await summarizeChapter(c, model, key, ctrl.signal), null) : await streamOR(
       { model, stream: true, max_tokens: maxTok, temperature: temp, ...extraParams(model, mode, S.settings.think), messages: mkMsgs(model, system, parts, user) },
       key, ctrl.signal,
-      dl => { out += dl; if (mode === "gen" && out) { c.text = base + sep + out; paint(); } }
+      dl => { out += dl; if (mode === "gen" && out) { c.text = base + sep + out; paint(); wipTick(); } }
     );
-    if (!out.trim()) throw new Error("The model returned no text" + (finish === "length" ? " (token limit hit, likely spent on reasoning)." : "."));
-    if (mode === "gen") markGen(c, base, out);
+    if (!out.trim()) throw new Error("The model returned no text" + (finish === "length" ? " (token limit hit, likely spent on reasoning)." : finish === "content_filter" ? ", because the provider\u2019s filter stopped it." : "."));
+    if (mode === "gen") { markGen(c, base, out, ins, isCut(finish)); if (!isCut(finish)) usedIns(c, startText, ins); else insKeep(c, ins); }
     // Cut off by the token limit: the beat stays open, so the next Write carries on with it.
-    const bn = plan && finish !== "length" ? plDone(c, plan.id, base, out, plan.fresh) : plan ? (plPart(c, plan.id, base, out), " The beat isn\u2019t finished, so write it again to carry on.") : "";
+    const bn = plan && !isCut(finish) ? plDone(c, plan.id, base, out, plan.fresh, startText) : plan ? (plPart(c, plan.id, base, out), "") : "";
     if (mode === "sum") { c.summary = out.trim(); markSum(c, startText); setStatus(finish === "length" ? "Summary hit the token limit; saved anyway." : "Summary saved in Chapters."); }
-    else setStatus((finish === "length" ? "Hit the token limit mid-output. " : "Done. ") + words(out).toLocaleString() + " words added." + bn, "info", [showAct(c, base.length + sep.length), undoAct()]);
+    else if (isCut(finish)) setStatus(`${cutSay(finish)} ${keptSay(out)}`, "info", [finish === "length" ? goOn(c) : null, undoAct()]);
+    else setStatus("Done. " + words(out).toLocaleString() + " words added." + bn, "info", [showAct(c, base.length + sep.length), undoAct()]);
   } catch (e) {
     const ab = e.name === "AbortError";
     // A regenerate cleared text before sending. If nothing new arrived, put the old text back instead of leaving the chapter cut.
-    if (mode === "gen" && regen && !out.trim() && c.text === keep && restoreRegen(c, startText)) {
-      setStatus((ab ? "Stopped." : "Error: " + e.message) + " Your previous text was restored.", ab ? "info" : "err");
-    } else { if (mode === "gen") markGen(c, base, out); if (plan) plPart(c, plan.id, base, out); setStatus(ab ? "Stopped." : "Error: " + e.message, ab ? "info" : "err", undoAct()); }
+    if (mode === "gen" && !out.trim() && c.text.trimEnd() === base.trimEnd() && restoreRegen(c, startText)) {
+      setStatus((ab ? "Stopped." : "Error: " + e.message) + (regen ? " Your previous text was restored." : ""), ab ? "info" : "err");
+    } else { const part = mode === "gen" && out.trim(); if (part) { markGen(c, base, out, ins, true); insKeep(c, ins); } if (plan) plPart(c, plan.id, base, out); setStatus(ab ? "Stopped." : (e.net ? "" : "Error: ") + e.message + (part ? " " + keptSay(out) : ""), ab ? "info" : "err", part && !ab ? [goOn(c), undoAct()] : undoAct()); }
   } finally {
-    save(true); ctrl = null; runCh = null; renderHeader();
+    save(true); ctrl = null; runCh = null; wipEnd(); renderHeader();
     const t = $("txt"), p = $("txtPreview");
     if (t) {
       if (t.dataset.c === c.id) {
@@ -5618,6 +5806,8 @@ async function run(c, mode, nOverride, regen) {
   }
 }
 
+// The end of a chapter, from the start of a paragraph where there is one.
+function lastBit(text, max = 3000) { const t = String(text || "").trim(); if (t.length <= max) return t; const x = t.slice(-max), i = x.indexOf("\n\n"); return i > -1 && i < max * .6 ? x.slice(i + 2) : x.replace(/^\S*\s/, ""); }
 // Undo a regenerate's clear: restore the text and drop the undo entry pushed for it.
 function restoreRegen(c, text) {
   c.text = text;
@@ -5746,46 +5936,47 @@ async function runInsert(c, pos) {
   applyCaps();
   const pAt = P.snapped ? P.before.length : pos, pMove = povSw(c).filter(x => x.p <= pAt && x.p >= P.before.trimEnd().length && P.after.trim()).map(x => x.s);   // a change that starts at the cursor takes the new passage with it
   const ctx = buildContext(f, c, P.before.slice(-1500) + " " + P.after.slice(0, 1000) + " " + ins, false, false, [pAt, pAt]);
-  let tail = P.before;
-  if (tail.length > CH_WINDOW) { tail = tail.slice(-CH_WINDOW); const i = tail.indexOf("\n\n"); if (i > -1 && i < 2000) tail = tail.slice(i + 2); }
+  const [tail, gone] = chTail(P.before), head = gone ? (c.summary.trim() ? `THE WHOLE CHAPTER IN SHORT (its start is too long to include):\n${c.summary.trim()}\n\n` : "(The start of this chapter was omitted for length.)\n\n") : "";
   const goalTxt = c.must && c.must.trim() ? "\nCHAPTER GOALS (honor these):\n" + c.must.trim() : "";
-  const user = `CHAPTER TEXT BEFORE THE INSERTION POINT (the new passage starts right after this):\n${tail.trim() || "(start of chapter)"}\n\nTEXT THAT FOLLOWS THE INSERTION POINT (do not repeat, rewrite, or contradict it; your passage must lead into it):\n${P.after.trim().slice(0, 2000) || "(end of chapter)"}\n\nTASK: ${ins || "Write the missing passage that bridges the text before and after."}${goalTxt}\nWrite about ${want} words. Output ONLY the new passage, with no preamble or commentary. Match the tense, POV, and voice. Do not summarize or repeat what comes after, and do not wrap up or add a moral.`;
-  const maxTok = Math.round(want * 2) + (S.settings.think === "high" ? 6000 : 2500);
+  const user = `${head}CHAPTER TEXT BEFORE THE INSERTION POINT (the new passage starts right after this):\n${tail.trim() || "(start of chapter)"}\n\nTEXT THAT FOLLOWS THE INSERTION POINT (do not repeat, rewrite, or contradict it; your passage must lead into it):\n${P.after.trim().slice(0, 2000) || "(end of chapter)"}\n\nTASK: ${ins || "Write the missing passage that bridges the text before and after."}${goalTxt}\nWrite about ${want} words. Output ONLY the new passage, with no preamble or commentary. Match the tense, POV, and voice. Do not summarize or repeat what comes after, and do not wrap up or add a moral.`;
+  const maxTok = genMax(want, model);
   const cg = await costGate(model, estTok(ctx.system) + estTok(user), Math.round(want * 1.45), 1, "This insertion");
   if (!cg.ok) return;
   if (!live(f, c) || c.text !== P.before + P.after || ctrl || fixCtrl) return setStatus("The chapter changed before sending, so nothing was inserted. Try again.");
   const origText = c.text;
   snapshot(c, "Before insert at cursor"); pushUndo(c.id, origText);
   ctrl = new AbortController(); runCh = c.id; syncBusy(c.id);
+  wipStart({ id: c.id, kind: "ins", i: ins }); const put = piece => { c.text = P.before + P.lead + piece + P.trail + P.after; pMove.forEach(x => povMark(c, x, P.before.length + P.lead.length)); save(true); paintEditor(c); };
   setStatus(`Writing at the cursor (${model.split("/").pop()})${cg.txt}${P.snapped ? ". Cursor was mid-paragraph, so it goes after that paragraph" : ""}`, "persist");
-  let out = "";
+  // Shown in the editor as it arrives, but the chapter itself only changes at the end, so closing the app midway can't leave it half done.
+  let out = "", shown = c.text;
   const paint = mkPainter(() => {
     const t = $("txt");
-    if (t && t.dataset.c === c.id) { const st = t.scrollTop; t.value = c.text; t.scrollTop = st; }
+    if (ctrl && t && t.dataset.c === c.id) { const st = t.scrollTop; t.value = shown; t.scrollTop = st; }
   }, slowPaint(c));
   try {
     const finish = await streamOR(
       { model, stream: true, max_tokens: maxTok, temperature: clampModelTemp(model, getTemp()), ...extraParams(model, "gen", S.settings.think), messages: mkMsgs(model, ctx.system, [ctx.sysA, ctx.sysB], user) },
       key, ctrl.signal,
-      dl => { out += dl; c.text = P.before + P.lead + out.replace(/^\s+/, "") + P.trail + P.after; paint(); }
+      dl => { out += dl; shown = P.before + P.lead + out.replace(/^\s+/, "") + P.trail + P.after; paint(); wipTick(shown, out); }
     );
     const piece = out.trim();
     if (!piece) throw new Error("The model returned no text.");
-    c.text = P.before + P.lead + piece + P.trail + P.after;
-    const end = P.before.length + P.lead.length + piece.length; pMove.forEach(x => povMark(c, x, P.before.length + P.lead.length));
-    save(true); paintEditor(c);
-    setStatus(finish === "length"
-      ? `Inserted ${words(piece).toLocaleString()} words, but the model hit the token limit. Check where it ends.`
+    put(piece);
+    const end = P.before.length + P.lead.length + piece.length; if (!isCut(finish)) { usedIns(c, origText, ins); save(true); }
+    setStatus(isCut(finish)
+      ? `${cutSay(finish)} ${keptSay(piece)} Check where it ends.`
       : `Inserted ${words(piece).toLocaleString()} words at the cursor.`, "info", [showAct(c, P.before.length + P.lead.length), { label: "Undo", fn: () => undoGen(c) }]);
     const t = $("txt"); if (t && t.dataset.c === c.id) { try { t.setSelectionRange(end, end); } catch (e) {} }
   } catch (e) {
-    const ab = e.name === "AbortError";
-    c.text = origText;
+    const ab = e.name === "AbortError", piece = out.trim();
+    if (piece && !ab) { put(piece); setStatus(`${e.net ? "" : "Error: "}${e.message} ${keptSay(piece)} Check where it ends.`, "err", [showAct(c, P.before.length + P.lead.length), { label: "Undo", fn: () => undoGen(c) }]); return; }
     const st = getStack(c.id); if (st.undo[st.undo.length - 1] === origText) st.undo.pop();
-    setStatus(ab ? "Stopped. Your chapter was left as it was." : "Error: " + e.message + " Your chapter was left as it was.", ab ? "info" : "err");
+    setStatus(ab ? "Stopped. Your chapter was left as it was." : "Error: " + e.message + " Your chapter was left as it was.", ab ? "info" : "err",
+      piece ? { label: "Keep the text", fn: () => { if (ctrl || c.text !== origText) return setStatus("The chapter has changed since, so nothing was added."); pushUndo(c.id, origText); put(piece); syncBusy(c.id); } } : null);
     save(true); paintEditor(c);
   } finally {
-    ctrl = null; runCh = null; syncBusy(c.id);
+    wipEnd(); ctrl = null; runCh = null; syncBusy(c.id);
   }
 }
 
@@ -5879,23 +6070,24 @@ function paintCands() {
     if (a) {
       const atBot = a.scrollHeight - a.scrollTop - a.clientHeight < 50;
       a.innerHTML = x ? renderMd(x) : "…";
-      if (atBot) a.scrollTop = a.scrollHeight;
+      if (atBot && cands.busy) a.scrollTop = a.scrollHeight;
     }
-    if (w) w.textContent = "Option " + (i + 1) + " · " + words(x).toLocaleString() + " words";
+    if (w) w.textContent = "Option " + (i + 1) + " · " + words(x).toLocaleString() + " words" + (cands.cut && cands.cut[i] ? " · cut off" : "");
   });
 }
 function useCand(i) {
   const f = fic(), c = f && cands && f.chapters.find(x => x.id === cands.id); if (!c || ctrl) return;
   const x = cands.items[i], before = c.text, sep = before && !/\s$/.test(before) ? "\n\n" : "";
   snapshot(c, "Before option " + (i + 1)); pushUndo(c.id, before);
-  c.text = before + sep + x; markGen(c, before, x);
-  const bn = cands.plan ? plDone(c, cands.plan.id, before, x, cands.plan.fresh) : ""; cands = null; save(true); paintEditor(c); syncBusy(c.id); drawCands();
-  setStatus("Inserted option " + (i + 1) + "." + bn, "info", [showAct(c, before.length + sep.length), { label: "Undo", fn: () => undoGen(c) }]);
+  c.text = before + sep + x; const cut = !!(cands.cut && cands.cut[i]); markGen(c, before, x, cands.ins, cut); if (!cut) usedIns(c, before, cands.ins);
+  const bn = cut ? (cands.plan && plPart(c, cands.plan.id, before, x), " It was cut off, so it ends early.") : cands.plan ? plDone(c, cands.plan.id, before, x, cands.plan.fresh) : ""; cands = null; save(true); paintEditor(c); syncBusy(c.id); drawCands();
+  setStatus("Inserted option " + (i + 1) + "." + bn, "info", [cut ? goOn(c) : showAct(c, before.length + sep.length), { label: "Undo", fn: () => undoGen(c) }]);
 }
-async function runN(c, model, key, messages, inTok, maxTok, temp, n, costTxt = "", restore = null, plan = null) {
+async function runN(c, model, key, messages, inTok, maxTok, temp, n, costTxt = "", restore = null, plan = null, ins = "") {
   ctrl = new AbortController(); runCh = c.id; syncBusy(c.id);
   const outs = Array(n).fill(""), fin = [];
   cands = { id: c.id, items: outs, busy: true, plan }; drawCands();
+  if ($("cands") && !SPLIT.matches && !fullEd) $("cands").scrollIntoView({ block: "start" });
   setStatus("Writing " + n + " options... (~" + inTok.toLocaleString() + " tokens in each" + costTxt + ")", "persist");
   const paint = mkPainter(paintCands, () => false);
   const one = async k => {
@@ -5907,15 +6099,16 @@ async function runN(c, model, key, messages, inTok, maxTok, temp, n, costTxt = "
   const rs = await Promise.allSettled(Array.from({ length: n }, (_, k) => one(k)));
   const aborted = ctrl.signal.aborted, bad = rs.find(r => r.status === "rejected" && r.reason.name !== "AbortError");
   ctrl = null; runCh = null;
-  const got = outs.filter(s => s.trim());
-  cands = got.length ? { id: c.id, items: got, busy: false, plan, restore } : null;
+  const idx = outs.map((x, k) => k).filter(k => outs[k].trim()), got = idx.map(k => outs[k]), cut = idx.map(k => rs[k].status === "rejected" || isCut(fin[k]));
+  cands = got.length ? { id: c.id, items: got, busy: false, plan, restore, ins, cut } : null;
   renderHeader();
   const t = $("txt"); if (t) { syncBusy(t.dataset.c); updCtx(); }
   drawCands();
+  { const o = $("cands"), m = $("main"); if (cands && o && o.firstChild && !SPLIT.matches && !fullEd && o.getBoundingClientRect().top > m.getBoundingClientRect().top + 60) o.scrollIntoView({ block: "start" }); }
   const back = !got.length && restore && c.text === restore.keep && restoreRegen(c, restore.text) ? " Your previous text was restored." : "";
   if (aborted) setStatus(got.length ? "Stopped. Partial options kept below." : "Stopped." + back);
   else if (!got.length) setStatus("Error: " + (bad ? bad.reason.message : "the model returned no text.") + back, "err");
-  else setStatus("Done. Pick an option below." + (bad ? " Some requests failed." : "") + (fin.includes("length") ? " Some hit the token limit." : ""));
+  else setStatus("Done. Pick an option below." + (got.length < n ? ` ${n - got.length} didn\u2019t arrive.` : "") + (cut.some(Boolean) ? " Some were cut off." : ""));
 }
 
 async function apiErr(r) {
@@ -6015,7 +6208,7 @@ function viewChat(m) {
   };
   $("cin").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); chatSend(); } };
   m.onscroll = syncRailActive;
-  drawMsgs(true); syncChat(); updChatCtx();
+  drawMsgs(true); syncChat(); setTimeout(() => { if ($("cin") === cin) updChatCtx(); }, 0);
 }
 function getChatModel() {
   const sel = $("cmSel"), cust = $("cmCustom");
@@ -6139,13 +6332,13 @@ function msgMenu(f, x) {
     }
   };
   const d = x.role === "user"
-    ? openSheet("Your message", row("rg", "refresh", "Regenerate", "Replaces the reply to this message", "", off) + row("dl", "trash", "Delete", "Removes this message", "warn del", off))
+    ? openSheet("Your message", row("rg", "again", "Regenerate", "Replaces the reply to this message", "", off) + row("dl", "trash", "Delete", "Removes this message", "warn del", off))
     : openSheet("This reply", `<div class="bgrp" style="margin-top:0">Bible</div>`
       + row("ub", "spark", "Update Bible from this reply", "Suggests changes to any tab, for you to approve", "", off)
       + row("bd", "chat", "Use for Bonds", "Suggests changes to how characters see each other")
       + row("sv", "insert", "Save as a new entry", "Keeps the whole reply, word for word")
       + `<div class="bgrp">Reply</div><div class="mgrid"><button type="button" data-act="cp">${svg("copy")}Copy</button><button type="button" data-act="ed" ${off}>${svg("edit")}Edit</button></div>`
-      + row("rg", "refresh", "Regenerate", "Writes a new reply in place of this one", "", off)
+      + row("rg", "again", "Regenerate", "Writes a new reply in place of this one", "", off)
       + row("dl", "trash", "Delete", "Removes this reply", "warn del", off));
   d.querySelectorAll("[data-act]").forEach(b => { b.onclick = () => { d.close(); act[b.dataset.act](); }; });
 }
@@ -6263,9 +6456,9 @@ function chatBuild(f, c, u, model) {
   let latestUserContent = u.content;
   if (S.settings.chatCh !== false && c.text && c.text.trim()) {
     let chBody = c.text;
-    if (chBody.length > CH_WINDOW) {
-      chBody = chBody.slice(-CH_WINDOW);
-      const cut = chBody.indexOf("\n\n"); if (cut > -1 && cut < 2000) chBody = chBody.slice(cut + 2);
+    const [part, gone] = chTail(chBody);
+    if (gone) {
+      chBody = part;
       const headNote = c.summary && c.summary.trim() ? `[Earlier part of this chapter, summarized: ${c.summary.trim()}]\n\n` : "[Earlier part of this chapter omitted for length]\n\n";
       chBody = headNote + chBody;
     }
@@ -6292,7 +6485,7 @@ function chatBuild(f, c, u, model) {
   }
   return { sysMsg, turns, ctx };
 }
-const chatMaxTok = () => ({ low: 6000, medium: 8000, high: 12000 }[S.settings.chatThink] || 4000);
+const chatMaxTok = () => ({ low: 6000, medium: 8000, high: 12000 }[S.settings.chatThink] || (S.settings.chatThink !== "off" && /^google\//i.test(canonModel(getChatModel() || defChat())) ? 8000 : 4000));
 const getChatTempFrom = v => { const t = parseFloat(v); return Number.isFinite(t) ? Math.min(2, Math.max(0, t)) : defaultTempFor(getChatModel(), "chat"); };
 const getChatTemp = () => { const t = parseFloat(S.settings.chatTemp); return Number.isFinite(t) ? Math.min(2, Math.max(0, t)) : defaultTempFor(getChatModel(), "chat"); };
 let _cc;
@@ -6303,7 +6496,7 @@ function updChatCtx() {
   const { sysMsg, turns, ctx: cx } = chatBuild(f, c, { role: "user", content: ($("cin") || {}).value || "" }, getChatModel() || defChat());
   const sysTxt = typeof sysMsg.content === "string" ? sysMsg.content : sysMsg.content.map(x => x.text).join("");
   const a = estTok(sysTxt), b = turns.reduce((n, t) => n + estTok(t.content), 0), fmt = n => n >= 1000 ? (n / 1000).toFixed(1) + "K" : String(n);
-  el.textContent = "Next message sends ~" + fmt(a + b) + " tokens (story context ~" + fmt(a) + ", draft & chat ~" + fmt(b) + "). Reply limit " + fmt(chatMaxTok()) + "." + (cx.sumOut.length ? " " + cx.sumOut.length + (cx.sumOut.length === 1 ? " early chapter doesn\u2019t" : " early chapters don\u2019t") + " fit. Condense them in Chapters, under Story so far." : "");
+  el.textContent = "Next message sends ~" + fmt(a + b) + " tokens (story context ~" + fmt(a) + ", draft & chat ~" + fmt(b) + "). Reply limit " + fmt(chatMaxTok()) + "." + (cx.sumOut.length ? " " + cx.sumOut.length + (cx.sumOut.length === 1 ? " early chapter doesn\u2019t" : " early chapters don\u2019t") + " fit. Condense them in Chapters, under Story so far." : "") + (S.settings.chatCh !== false && !headKnown(c, chTail(c.text || "")[1]) ? " The start of this chapter is too long to include. Summarize it from Tools in Write." : "");
   el.style.color = a + b > 60000 || cx.sumOut.length ? "var(--warn)" : "";
   const sm = $("cSumTxt");
   if (sm) {
@@ -6330,7 +6523,7 @@ async function chatStream(f, c, u, a, prevText, isNewUser) {
   chatCtrl = new AbortController(); chatFic = f.id; chatLive = a; chatFresh.add(a); chatShown.delete(a);
   waitEnd(); chatWait = { at: Date.now(), model, think: false, timer: setInterval(waitTick, 1000) };
   drawMsgs(isNewUser); syncChat();
-  let err = null, fin = null;
+  let err = null, fin = null, safeAt = Date.now();
   const paintLive = mkPainter(() => {
     if (liveEl) {
       const m = $("main"), atBot = m && m.scrollHeight - m.scrollTop - m.clientHeight < 80;
@@ -6342,7 +6535,7 @@ async function chatStream(f, c, u, a, prevText, isNewUser) {
     fin = await streamOR(
       { model, stream: true, max_tokens: chatMaxTok(), temperature: clampModelTemp(model, getChatTemp()), ...extraParams(model, "chat", S.settings.chatThink), messages: [sysMsg, ...turns] },
       key, chatCtrl.signal,
-      dl => { a.content += dl; dirtyFx(f); if (!a.content.trim()) return; waitEnd(); if (liveEl) paintLive(); },
+      dl => { a.content += dl; dirtyFx(f); if (Date.now() - safeAt > 3000) { safeAt = Date.now(); save(); } if (!a.content.trim()) return; waitEnd(); if (liveEl) paintLive(); },
       () => { if (chatWait && !chatWait.think) { chatWait.think = true; waitTick(); } }
     );
   } catch (e) { if (e.name !== "AbortError") err = e.message; }
@@ -6359,8 +6552,11 @@ async function chatStream(f, c, u, a, prevText, isNewUser) {
     }
   } else {
     if (c && c.id) { if (S.settings.chatCh !== false && c.text) c.lastChatText = c.text; c.lastChatAt = Date.now(); }
-    if (err) setStatus("Reply cut short: " + err, "err");
-    else if (fin === "length") setStatus("Reply hit the token limit.");
+    // A new answer that stopped early has taken the old one's place, so offer the old one.
+    const old = prevText ? { label: "Old reply back", fn: () => { if (chatCtrl || !f.chat.includes(a)) return; a.content = prevText; dirtyFx(f); save(true); if (tab === "chat" && fic() === f) drawMsgs(false); } } : null;
+    if (err) setStatus(err + " What arrived is kept.", old ? "persist" : "err", old);
+    else if (isCut(fin)) setStatus(cutSay(fin), old ? "persist" : "info", old);
+    else if (ab && old) setStatus("Stopped.", "info", old);
   }
   if (f.chat.length > 1000) { const cut = f.chat.length - 1000; f.chat.splice(0, cut); setStatus("Chat history is capped at 1000 messages, so the oldest " + cut + " were removed. Save anything important to the Bible.", "info"); }
   dirtyFx(f); save(true); drawMsgs(false); syncChat(); updChatCtx();
@@ -6476,7 +6672,7 @@ function viewSettings(m) {
   <div class="seg" id="ttlSeg" role="group" aria-label="Claude cache lifetime"><button type="button" data-ttl="5m" aria-pressed="${cacheTtl() === "5m"}">5 minutes</button><button type="button" data-ttl="1h" aria-pressed="${cacheTtl() === "1h"}">1 hour</button></div>
   <div class="mute" style="margin:6px 0 0">Choose 1 hour if you often pause more than 5 minutes between requests.</div>
   ${isNano() ? `<div class="mute" style="margin:6px 0 0">NanoGPT bills requests that use Claude caching pay-as-you-go, not from a subscription allowance.</div>` : ""}
-  <details class="more" style="margin:0"><summary>How caching affects cost</summary><div class="mute">Claude caches your style, premise and chapter summaries between generations and chats. Reads are cheap either way. Writing costs 1.25x the normal input price for 5 minutes, or 2x for 1 hour.${isNano() ? " NanoGPT caches other model families automatically when it can. To see how many tokens were read from cache, open \u22ef in Write and tap \u201cLast prompt sent\u201d." : ""}</div></details>
+  <details class="more" style="margin:0"><summary>How caching affects cost</summary><div class="mute">Claude caches your style, premise and chapter summaries between generations and chats. Reads are cheap either way. Writing costs 1.25x the normal input price for 5 minutes, or 2x for 1 hour.${isNano() ? " NanoGPT caches other model families automatically when it can. To see how many tokens were read from cache, open Tools in Write and tap \u201cLast prompt sent\u201d." : ""}</div></details>
   </details>
   <details class="sec" data-k="spend" ${secOpen("spend")}><summary>Spending<span class="hint" id="spHint"></span></summary><div id="spend" style="margin-top:12px"></div></details>
   <details class="sec" data-k="look" ${secOpen("look")}><summary>Appearance & typography</summary>
@@ -6643,6 +6839,7 @@ function textSig(text) {
   return String(text || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => hashStr(p).split(".")[0] + "." + words(p)).join(" ");
 }
 function sigChange(a, b) {
+  if (a === b) return { changed: 0, total: 1 };
   const A = a ? a.split(" ") : [], B = b ? b.split(" ") : [], left = new Map(), wc = x => +x.split(".")[1] || 0;
   A.forEach(x => left.set(x, (left.get(x) || 0) + 1));
   let added = 0, removed = 0, total = 0;
@@ -6650,12 +6847,14 @@ function sigChange(a, b) {
   left.forEach((n, x) => { removed += n * wc(x); });
   return { changed: Math.max(added, removed), total: Math.max(total, 1) };
 }
+// The fingerprint of a chapter as it is now, kept until its text changes.
+const _sig = new WeakMap(), sigNow = c => { const h = _sig.get(c); if (h && h.t === c.text) return h.s; const x = textSig(c.text); _sig.set(c, { t: c.text, s: x }); return x; };
 function markSum(c, text = c.text) { c.sumSig = textSig(text); }
 const _stale = new WeakMap();
 function sumStale(c) {
   if (!c.summary || !c.summary.trim() || typeof c.sumSig !== "string" || !c.text || !c.text.trim()) return false;
   const h = _stale.get(c); if (h && h.t === c.text && h.s === c.sumSig) return h.r;
-  const d = sigChange(c.sumSig, textSig(c.text)), r = d.changed >= Math.max(60, d.total * 0.05);
+  const d = sigChange(c.sumSig, sigNow(c)), r = d.changed >= Math.max(60, d.total * 0.05);
   _stale.set(c, { t: c.text, s: c.sumSig, r });
   return r;
 }
@@ -6744,7 +6943,7 @@ function hasQuote(text, q) {
 function evFor(f, ch, q) {
   const c = f.chapters.find(x => x.id === ch); if (!c) return undefined;
   q = String(q || "").trim().slice(0, 300);
-  return q && (normQ(q).match(/\S+/g) || []).length >= 3 && hasQuote(c.text, q) ? { q } : { s: textSig(c.text) };
+  return q && (normQ(q).match(/\S+/g) || []).length >= 3 && hasQuote(c.text, q) ? { q } : { s: sigNow(c) };
 }
 const cleanEv = e => e && typeof e === "object" ? (typeof e.q === "string" && e.q ? { q: e.q } : typeof e.s === "string" ? { s: e.s } : undefined) : undefined;
 // Every link from the Bible to a chapter. o[k] holds the evidence.
@@ -6777,8 +6976,8 @@ function linkWhy(f, l) {
   const h = _lk.get(e); if (h && h.t === c.text) return h.r;
   let why = "";
   if (e.q) why = hasQuote(c.text, e.q) ? "" : "gone";
-  else if (e.s) { const left = new Map(); let total = 0, lost = 0; const wc = x => +x.split(".")[1] || 0;
-    textSig(c.text).split(" ").forEach(x => left.set(x, (left.get(x) || 0) + 1));
+  else if (e.s && e.s !== sigNow(c)) { const left = new Map(); let total = 0, lost = 0; const wc = x => +x.split(".")[1] || 0;
+    sigNow(c).split(" ").forEach(x => left.set(x, (left.get(x) || 0) + 1));
     e.s.split(" ").forEach(x => { total += wc(x); const n = left.get(x) || 0; if (n) left.set(x, n - 1); else lost += wc(x); });
     if (lost >= Math.max(60, total * .25)) why = "changed"; }
   _lk.set(e, { t: c.text, r: why }); return why;
@@ -6851,7 +7050,7 @@ const _ss = new WeakMap();
 function stStale(c) {
   if (!c.state || !c.state.length || !c.stSig) return false;
   const h = _ss.get(c); if (h && h.t === c.text && h.s === c.stSig) return h.r;
-  const d = sigChange(c.stSig, textSig(c.text)), v = d.changed >= Math.max(60, d.total * .05);
+  const d = sigChange(c.stSig, sigNow(c)), v = d.changed >= Math.max(60, d.total * .05);
   _ss.set(c, { t: c.text, s: c.stSig, r: v }); return v;
 }
 /* A status that may be out of date: set two or more written chapters before the end of chapter idx, though the character has come up by name since.
@@ -6894,24 +7093,23 @@ function drawStatus(f) { return oneDraw(() => drawStatusNow(f)); }
 function drawStatusNow(f) {
   const box = $("stat"); if (!box) return; drawBibTabs(f);
   const cur = curCh(f), ci = cur ? f.chapters.indexOf(cur) : -1;
-  if (ci < 0) { box.innerHTML = `<div class="empty">Add a chapter first.</div>`; $("stUpd").disabled = true; return; }
+  if (ci < 0) { box.innerHTML = `<div class="empty">Add a chapter first.</div>`; return; }
   if (!f.chapters.some(c => c.id === stView)) stView = f.chapters[Math.max(0, ci - 1)].id;
   const c = f.chapters.find(x => x.id === stView), idx = f.chapters.indexOf(c), next = f.chapters[idx + 1], list = [...statusAt(f, idx, true).values()], redo = () => { save(); drawStatus(f); };
-  $("stUpd").onclick = () => scanDialog(f, c);
   const old = [...new Set(list.filter(x => !x.w.gone).map(x => f.chapters[x.i]))].filter(stStale);
   const aged = list.map(x => ({ ...x, n: statusAged(f, x.w, x.i, idx) })).filter(x => x.n && !old.includes(f.chapters[x.i]));
   const seen = list.filter(x => !(x.w.gone && x.i < idx)), have = new Set(seen.map(x => stKey(f, x.w))), left = f.bible.filter(e => e.type === "character" && e.name && !have.has(e.id));
   box.innerHTML = `<label for="stCh">At the end of</label><select id="stCh">${chOpts(f, c.id)}</select>
     <div class="mute" style="margin:6px 0">${isBack(f, idx) ? "This chapter is a flashback, so what you set here isn\u2019t carried into later chapters." : next ? `The AI starts \u201c${esc(next.title)}\u201d from this.` : "The next chapter you add will start from this."}</div>
     ${old.map(x => `<div class="item" style="margin:8px 0"><div style="color:var(--warn);font-size:14px">“${esc(x.title)}” has changed since its statuses were set.</div><div class="row" style="margin-bottom:0"><button class="b" type="button" data-upd="${esc(x.id)}">Update</button><button class="g" type="button" data-ok="${esc(x.id)}">Still right</button></div></div>`).join("")}
-    ${aged.length ? `<div class="item" style="margin:8px 0"><div style="color:var(--warn);font-size:14px">May be old: ${aged.map(x => `${esc(kName(f, x.w))} (set ${x.n} chapters ago)`).join(", ")}. They have come up since. Tap a name below to change it, or Update to have your chat model read this chapter.</div><div class="row" style="margin-bottom:0"><button class="g" type="button" data-agok>${aged.length === 1 ? "Still right" : "All still right"}</button></div></div>` : ""}
+    ${aged.length ? `<div class="item" style="margin:8px 0"><div style="color:var(--warn);font-size:14px">May be old: ${aged.map(x => `${esc(kName(f, x.w))} (set ${x.n} chapters ago)`).join(", ")}. They have come up since. Tap a name below to change it, or use \u201cUpdate Bible with AI\u201d above to have your chat model read this chapter.</div><div class="row" style="margin-bottom:0"><button class="g" type="button" data-agok>${aged.length === 1 ? "Still right" : "All still right"}</button></div></div>` : ""}
     <div data-l></div><select data-add aria-label="Add someone to track"><option value="">Add someone\u2026</option>${left.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("")}<option value="__other__">Someone not in the Bible\u2026</option></select>`;
   const q = a => box.querySelector(a), l = q("[data-l]");
   $("stCh").onchange = e => { stView = e.target.value; stOpen = null; drawStatus(f); };
   old.forEach(x => { q(`[data-upd="${x.id}"]`).onclick = () => scanDialog(f, x); q(`[data-ok="${x.id}"]`).onclick = () => { x.stSig = textSig(x.text); redo(); }; });
   const rec = f.chapters.filter((x, i) => i > idx && (x.state || []).some(w => !w.gone))[0];
   if (!seen.length && rec) { l.innerHTML = `<div class="empty">Nothing recorded by the end of this chapter. The first records are in \u201c${esc(rec.title)}\u201d.<div class="row" style="justify-content:center;margin-bottom:0"><button class="g" type="button">Show that chapter</button></div></div>`; l.querySelector("button").onclick = () => { stView = rec.id; drawStatus(f); }; }
-  else if (!seen.length) l.innerHTML = `<div class="empty">Nothing recorded yet. Tap Update to have your chat model read this chapter, or add someone yourself.</div>`;
+  else if (!seen.length) l.innerHTML = `<div class="empty">Nothing recorded yet. Use \u201cUpdate Bible with AI\u201d above to have your chat model read this chapter, or add someone yourself.</div>`;
   const own = (w, i) => { if (i === idx) return w; const n = { ...w }; delete n.gone; c.state = (c.state || []).concat([n]); if (!c.stSig) c.stSig = textSig(c.text); return n; };
   if (aged.length) q("[data-agok]").onclick = () => {   // confirmed: the same record, set again here
     const was = c.state, sg = c.stSig; aged.forEach(x => own(x.w, x.i)); redo();
@@ -7922,14 +8120,14 @@ function plTask(c, b, ins, fresh) {
     `What people want shows in what they do, say and avoid; they need not state it. If the text already has the start of this beat, carry on from there. Stop when this beat is done${later.length ? ", at a moment that leads into the next one" : ""}.`,
     ins && `The author adds: ${ins}\n(If that covers more than this beat, use only what belongs here.)`].filter(Boolean).join("\n\n");
 }
-function plDone(c, id, base, gen, fresh) {
+function plDone(c, id, base, gen, fresh, was) {
   const b = c.plan && c.plan.beats.find(x => x.id === id); if (!b) return ""; if (fresh) c.plan.beats.forEach(x => { x.done = false; });
-  b.done = true; b.h = hashStr(base); b.z = hashStr(c.text); b.g = gen.trim().slice(0, LG_EDGE);
+  b.done = true; if (was !== undefined && was !== base) b.u = hashStr(was); else delete b.u; b.h = hashStr(base); b.z = hashStr(c.text); b.g = gen.trim().slice(0, LG_EDGE);
   const n = plNext(c), bs = plBeats(c); return n ? ` Next is beat ${bs.indexOf(n) + 1} of ${bs.length}.` : " That was the last beat.";
 }
 // A beat that was stopped or cut off stays open, but is remembered so regenerating rewrites that beat.
 function plPart(c, id, base, gen) { const b = c.plan && c.plan.beats.find(x => x.id === id); if (!b || !gen.trim()) return; b.done = false; b.h = hashStr(base); b.g = gen.trim().slice(0, LG_EDGE); delete b.z; }
-function plSync(c) { if (!c.plan) return; const h = hashStr(c.text); c.plan.beats.forEach(b => { if (b.done && b.h === h) b.done = false; else if (!b.done && b.z === h) b.done = true; }); }
+function plSync(c) { if (!c.plan) return; const h = hashStr(c.text); c.plan.beats.forEach(b => { if (b.done && (b.h === h || b.u === h)) b.done = false; else if (!b.done && b.z === h) b.done = true; }); }
 function drawPlanBar(c) {
   const el = $("planBar"), g = $("gen"); if (!el || !c) return; const bs = plBeats(c), n = plNext(c), i = bs.indexOf(n);
   el.hidden = !bs.length; if (g) g.textContent = n ? `Write beat ${i + 1}` : "Generate";
@@ -8126,7 +8324,7 @@ function drawOutline(f) {
   const part = (kind, title, ph) => `<h3 style="margin:14px 0 4px;font-size:16px">${title}</h3><div data-l="${kind}"></div><div class="row" style="flex-wrap:nowrap"><input class="grow" style="min-width:0" data-n="${kind}" maxlength="1000" placeholder="${ph}" aria-label="${ph}" autocomplete="off"><button class="g" type="button" data-add="${kind}">Add</button></div><details class="more" data-dd="${kind}" hidden><summary></summary><div></div></details>`;
   box.innerHTML = `<div class="row" style="margin:0;flex-wrap:nowrap"><label class="grow" style="display:flex;gap:8px;align-items:center;margin:0;min-height:44px;color:var(--ink)"><input type="checkbox" id="olSend" style="width:auto" ${f.outlineOff ? "" : "checked"}> Let the AI see the outline</label><button class="g ib" id="olHelpB" type="button" aria-expanded="false" aria-controls="olHelp" aria-label="How the outline works" title="How the outline works">${svg("help")}</button></div>
     <div class="mute bhelp" id="olHelp" hidden>Planned beats are events you want to happen. Open plot threads are questions or promises the story still has to settle. Tap one to edit, move or delete it. Beats placed in a later chapter are marked as \u201cnot yet\u201d. Tick a beat or thread when it\u2019s done and choose the chapter. Earlier chapters still treat it as open.</div>
-    <div class="row"><button class="g" type="button" id="olScan" ${f.chapters.length ? "" : "disabled"}>Update from a chapter</button></div>
+    <div class="row"><button class="g" type="button" id="olScan" ${f.chapters.length ? "" : "disabled"}>Update with AI</button></div>
     ${part("beat", "Planned beats", "Add a planned beat")}${part("thread", "Open plot threads", "Add an open thread")}`;
   $("olHelpB").onclick = () => { const h = $("olHelp"); h.hidden = !h.hidden; $("olHelpB").setAttribute("aria-expanded", String(!h.hidden)); };
   $("olScan").onclick = () => { const c = curCh(f); if (c) scanDialog(f, c); };
@@ -8170,7 +8368,7 @@ function drawOutline(f) {
     };
     return d;
   };
-  const paint = () => {
+  const paint = () => oneDraw(() => {
     hint(); drawEvBar(f);
     ["beat", "thread"].forEach(kind => {
       const l = box.querySelector(`[data-l="${kind}"]`), dd = box.querySelector(`[data-dd="${kind}"]`), done = outOf(f, kind).filter(o => o.done);
@@ -8179,7 +8377,7 @@ function drawOutline(f) {
       const b = dd.querySelector("div"); b.innerHTML = ""; done.forEach(o => b.appendChild(row(o))); if (done.some(o => o.id === olOpen)) dd.open = true;
     });
     if (!hasFieldSizing) box.querySelectorAll("textarea").forEach(autoFit);
-  };
+  });
   ["beat", "thread"].forEach(kind => {
     const inp = box.querySelector(`[data-n="${kind}"]`), add = () => {
       const t = inp.value.trim(); if (!t) return inp.focus();
