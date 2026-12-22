@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BVIK6nCCMuGTzbRlBLswbls7k09fQ5judVKmdMiDgb4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0FHFpLi7Q+3FEPpQy9gGTfIawGLZIGSfEM5xTYoJL94='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -32,6 +32,8 @@ nav button{flex:1;border:0;background:none;color:var(--mute);display:flex;flex-d
 nav button .ic{display:flex;width:56px;height:30px;align-items:center;justify-content:center;border-radius:99px}
 nav button[aria-current=true]{color:var(--ink);font-weight:600}
 nav button[aria-current=true] .ic{background:var(--soft)}
+nav button .ic{position:relative}.nbad{display:none;position:absolute;top:2px;right:12px;width:9px;height:9px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--bg)}nav button.bad .nbad{display:block}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 svg.ico{vertical-align:middle;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 nav svg.ico{width:22px;height:22px}
 svg.ico.more{width:20px;height:20px;stroke-width:3.6}
@@ -289,6 +291,7 @@ body.typing .planbar{display:none}
 .planfoot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));margin:16px -14px 0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);flex-wrap:nowrap}
 @media (max-width:360px){.cmd-tools #nxt span{display:none}}
 @media (max-width:699px){.cmd-top{flex-wrap:nowrap}.cmd-meta{flex:1 1 0;min-width:30%;flex-direction:column;line-height:1.45}.cmd-meta>.sep{display:none}.cmd-meta #ctx{max-width:100%}.cmd-tools{width:auto;max-width:64%;flex:0 1 auto}#tuneBtn{flex:0 1 auto!important}
+.cmd-top:not(.warned) .cmd-meta #ctx{flex-direction:column}.cmd-top:not(.warned) .cmd-meta .cxs{display:none}
 .cmd-top.warned{flex-wrap:wrap}.cmd-top.warned .cmd-meta{flex:1 1 100%}.cmd-top.warned .cmd-tools{width:100%;max-width:100%}.cmd-top.warned #tuneBtn{flex:1 1 0!important}}
 .when{color:var(--acctx)!important;font-weight:500}
 .brow .bond2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -390,7 +393,9 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 const DEFAULT_MODELS = [
   "anthropic/claude-opus-5.5",
+  "anthropic/claude-opus-5.6",
   "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-sonnet-5.6",
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-fable-5.2",
   "google/gemini-4-argon",
@@ -414,6 +419,7 @@ const modLabel = id => { const n = prettyModel(id), t = tierOf(id); return n + (
 const CHAT_MODELS = [
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-sonnet-5.6",
   "google/gemini-4-hydrogen",
   "deepseek/deepseek-v4.1-flash",
   "deepseek/deepseek-v3.2",
@@ -433,6 +439,15 @@ function defaultTempFor(model, mode = "gen") {
   return isChat ? 0.8 : 0.9;
 }
 const clampModelTemp = (model, temp) => /^anthropic\//i.test(canonModel(model)) ? Math.min(1, temp) : temp;
+
+// Claude Opus and Sonnet 5.6 always think and don't take a temperature.
+const isClaude56 = model => /^(?:anthropic\/)?claude-(?:opus|sonnet)-5[.-]6(?![\d.])/.test(canonModel(model));
+function fitClaude56(body) {
+  if (!isClaude56(body.model)) return body;
+  const b = { ...body }; delete b.temperature;
+  if (b.reasoning && b.reasoning.effort === "none") b.reasoning = { ...b.reasoning, effort: "low" };
+  return b;
+}
 
 const DEFAULT_STYLE = `[STYLE]
 Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
@@ -1189,7 +1204,7 @@ const autoBkLabel = () => bkHandle && bkHold ? `<span style="color:var(--warn)">
   ? "Auto-backup file: " + esc(bkHandle.name) + (lastAutoAt ? ". Last written " + esc(new Date(lastAutoAt).toLocaleString()) + "." : ". It updates about a minute after you stop editing.")
   : "Keeps one JSON file up to date in a folder you choose, such as a synced Drive or Dropbox folder.";
 let _stSince = 0;   // typing without a pause still saves every two seconds
-function save(now) { if (now === true) return flush(); clearTimeout(_st); if (!_st) _stSince = Date.now(); _st = setTimeout(flush, Math.max(0, Math.min(400, 2000 - (Date.now() - _stSince)))); }
+function save(now) { drawNavBad(); if (now === true) return flush(); clearTimeout(_st); if (!_st) _stSince = Date.now(); _st = setTimeout(flush, Math.max(0, Math.min(400, 2000 - (Date.now() - _stSince)))); }
 /* ---------- What a closing page couldn't save ----------
    Saving takes a moment, and a page that is closed or reloaded doesn't get one. So whatever isn't on disk yet is also put in localStorage, which is instant,
    and picked up at the next start: { t, rev, ch: {chapterId: {b: hash of the text on disk, x: text, n: title, f: ficId}}, x: {ficId: chat record}, k: the core record or null }. */
@@ -1550,7 +1565,26 @@ function renderHeader() {
   updHeadStats();
   const labels = { write: "Write", chat: "Chat", chapters: "Chapters", bible: "Bible", settings: "Settings" };
   const IC = { write: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z", chat: "M7.9 20A9 9 0 1 0 4 16.1L2 22Z", chapters: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", bible: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z", settings: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" };
-  $("nav").innerHTML = Object.keys(labels).map(k => `<button data-t="${k}" aria-current="${k === tab}"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg></span>${labels[k]}</button>`).join("");
+  $("nav").innerHTML = Object.keys(labels).map(k => `<button data-t="${k}" aria-current="${k === tab}"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg><i class="nbad" aria-hidden="true"></i></span>${labels[k]}<span class="vh"></span></button>`).join("");
+  drawNavBad();
+}
+// Chapters that hold the AI back: a summary that no longer matches its chapter, or an earlier chapter with no summary at all.
+const chNeedsSum = (f, c, i, at) => !c.summary.trim() && !!c.text.trim() && i < at;
+function chBad(f) { const at = f.chapters.indexOf(curCh(f)); return f.chapters.some((c, i) => sumStale(c) || chNeedsSum(f, c, i, at)); }
+// Red dots on the bottom nav. Worked out a moment after a change, so typing stays quick.
+let _nbT = null;
+function drawNavBad() { clearTimeout(_nbT); _nbT = setTimeout(navBadNow, 250); }
+function navBadNow() {
+  const f = fic(), bad = { chapters: false, bible: false, settings: false };
+  if (f) {
+    try { bad.chapters = chBad(f); } catch (e) {}
+    try { bad.bible = Object.values(bibState(f).bad).some(Boolean); } catch (e) {}
+  }
+  try { bad.settings = !!bkHold || (backupStale() && hasWork()); } catch (e) {}
+  document.querySelectorAll("#nav button").forEach(b => {
+    const on = !!bad[b.dataset.t]; b.classList.toggle("bad", on);
+    const v = b.querySelector(".vh"); if (v) v.textContent = on ? ", needs a look" : "";
+  });
 }
 
 let navRep = false, popping = false;
@@ -1584,11 +1618,16 @@ const hintOf = t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 48) || 
 // The Bible's tabs. Every section is drawn, and only the open one is shown, so whatever points into a section just has to set bibTab.
 let bibTab = "entries"; const bibScroll = {};
 const BIB_TABS = [["entries", "Entries"], ["secrets", "Secrets"], ["bonds", "Bonds"], ["status", "Status"], ["story", "Story"]], TYPE_PL = { character: "Characters", weapon: "Weapons", lore: "Lore", rule: "Rules", place: "Places", plot: "Plot" };
-function drawBibTabs(f) {
-  const box = $("btabs"); if (!box || barHeld) return;
+// Counts and "needs a look" flags for the Bible's tabs. The bottom nav uses the flags too.
+function bibState(f) {
   const links = staleLinks(f), bonds = f.bonds || [], at = f.chapters.some(c => c.id === stView) ? chIdx(f, stView) : Math.max(0, f.chapters.indexOf(curCh(f)) - 1), sts = [...statusAt(f, at, true).values()].filter(x => !x.w.gone);
   const n = { entries: f.bible.length, secrets: (f.secrets || []).length, bonds: new Set(bonds.map(x => bdPair(f, x.a, x.b))).size, status: sts.length };
   const bad = { entries: links.some(l => l.en), secrets: links.some(l => l.sec) || (f.secrets || []).some(x => noSetup(f, x) || lostClues(f, x)), bonds: links.some(l => l.bond), status: sts.some(x => stStale(f.chapters[x.i]) || statusAged(f, x.w, x.i, at)) };
+  return { n, bad };
+}
+function drawBibTabs(f) {
+  const box = $("btabs"); if (!box || barHeld) return;
+  const { n, bad } = bibState(f);
   box.innerHTML = BIB_TABS.map(([k, l]) => `<button type="button" data-b="${k}" aria-pressed="${k === bibTab}">${l}${k === "story" ? `<span class="sub">setup</span>` : `<span class="sub${bad[k] ? " bad" : ""}">${n[k]}${bad[k] ? " \u00b7 check" : ""}</span>`}</button>`).join("");
   box.querySelectorAll("button").forEach(b => { b.onclick = () => {
     const m = $("main"); if (b.dataset.b === bibTab) { m.scrollTop = 0; return; }
@@ -1885,7 +1924,7 @@ function entEditor(f, en, m) {
   $q(".pro2").oninput = e => { const v = e.target.value.trim(); if (v) en.pro = v; else delete en.pro; save(); };
   $q(".gn").oninput = e => { const v = e.target.value.trim(); if (v) en.gen = v; else delete en.gen; save(); };
   drawVoice(f, en, $q("[data-vo]")); $q("[data-vobox]").ontoggle = () => d.querySelectorAll("[data-vo] textarea").forEach(autoFit);
-  const alHint = () => { const h = $q(".alh"); if (!h) return; const rel = en.type === "character" ? String(en.aliases || "").split(",").map(x => x.trim()).filter(x => x && REL.test(x)) : [], one = en.type === "character" && en.name && nameParts(en.name).ws.length === 1 && !(en.aliases || "").trim(), a = en.type === "character" ? sharedNames(f).filter(([, es]) => es.includes(en)).map(([t, es]) => `\u201c${t}\u201d is also ${es.filter(x => x !== en).map(x => x.name).join(" and ")}\u2019s`) : []; h.hidden = !a.length && !one && !rel.length; h.textContent = (rel.length ? (() => { const q = x => "\u201c" + x + "\u201d", own = rel.map(x => { const m = String(en.aliases).split(",").map(y => y.trim()).map(y => y.match(/^(.+?)['’]s\s+(.+)$/)).find(m => m && nkey(m[2]) === relWord(x)); return m && findChar(f, m[1]); }), by = [...new Set(own.filter(Boolean).map(e => e.name))], none = rel.filter((x, i) => !own[i]);
+  const alHint = () => { const h = $q(".alh"); if (!h) return; const rel = en.type === "character" ? String(en.aliases || "").split(",").map(x => x.trim()).filter(x => x && REL.test(x)) : [], one = en.type === "character" && en.name && nameParts(en.name).ws.length === 1 && !(en.aliases || "").trim(), a = en.type === "character" ? sharedNames(f).filter(([, es]) => es.includes(en)).map(([t, es]) => `\u201c${t}\u201d is also ${es.filter(x => x !== en).map(x => x.name).join(" and ")}\u2019s`) : []; h.hidden = !a.length && !one && !rel.length; h.textContent = (rel.length ? (() => { const q = x => "\u201c" + x + "\u201d", own = rel.map(x => { const m = String(en.aliases).split(",").map(y => y.trim()).map(y => y.match(POSS_RX)).find(m => m && nkey(m[2]) === relWord(x)); return m && findChar(f, m[1]); }), by = [...new Set(own.filter(Boolean).map(e => e.name))], none = rel.filter((x, i) => !own[i]);
       const yes = rel.filter((x, i) => own[i]), one = a => a.length === 1, fn = en.name.split(/\s+/)[0];
       return (yes.length ? `${yes.map(q).join(" and ")} ${one(yes) ? "means" : "mean"} someone else when another character says ${one(yes) ? "it" : "them"}, so ${one(yes) ? "it only counts" : "they only count"} when ${by.join(" or ")} ${by.length === 1 ? "says" : "say"} ${one(yes) ? "it" : "them"}, or in narration told from their point of view. ` : "")
         + (none.length ? `${none.map(q).join(" and ")} ${one(none) ? "means" : "mean"} someone else when another character says ${one(none) ? "it" : "them"}, so ${one(none) ? "it isn\u2019t" : "they aren\u2019t"} used to find ${fn}. Add whose ${one(none) ? "it is" : "they are"}, such as ${q("Ruby\u2019s " + relWord(none[0]))}, and ${one(none) ? "it counts" : "they count"} in that character\u2019s chapters. ` : ""); })() : "") + (a.length ? a.join(". ") + ". When it comes up, every one of them is sent to the AI, and scans never guess which one it means." : one ? `Only \u201c${en.name}\u201d is recognised. Add any other name they\u2019re called, such as a first name or surname, so matching and scans find them.` : ""); };
@@ -2086,12 +2125,12 @@ function viewChapters(m) {
     list.forEach(c => {
       const i = f.chapters.indexOf(c);
       const d = document.createElement("div"); d.className = "item chcard";
-      const w = chWords(c), needsSum = !c.summary.trim() && w >= 80;
+      const w = chWords(c), sumMiss = chNeedsSum(f, c, i, f.chapters.indexOf(curCh(f))), needsSum = sumMiss || (!c.summary.trim() && w >= 80);
       const day = clkShort(f, i);
       d.innerHTML = `<div class="chtop"><button type="button" class="dotb" data-a="st" aria-haspopup="dialog" aria-label="Status of ${esc(c.title)}: ${esc(c.status)}. Change" title="Change status"><span class="sdot ${esc(c.status)}"></span></button><button type="button" class="chhead" data-a="open" aria-label="Open ${esc(c.title)} in Write"><span class="chtitle">${esc(c.title)}</span></button><button class="g ib" type="button" data-a="more" aria-haspopup="dialog" aria-label="Details, reorder or delete ${esc(c.title)}" title="Details, reorder, delete">${svg("more")}</button></div>
         <div class="chmeta">${w.toLocaleString()}${c.goal > 0 ? " / " + c.goal.toLocaleString() : ""} words \u00b7 ${esc(c.status)} \u00b7 POV: ${esc(povNames(f, c) || "not set")}</div>${day ? `<div class="chmeta">${esc(day)}</div>` : ""}
         ${c.goal > 0 ? `<div class="pbar"><i style="width:${Math.min(100, Math.round(w / c.goal * 100))}%"></i></div>` : ""}${q ? (c.text.toLowerCase().includes(q) ? `<button type="button" class="brow" data-a="hit" style="min-height:44px;font-size:14px" aria-label="Go to this match"><span style="overflow-wrap:anywhere">${snip(c, q)}</span></button>` : `<div class="mute">${snip(c, q)}</div>`) : ""}
-        ${c.summary ? `<div class="sumline">${esc(c.summary)}</div>` : needsSum ? `<div class="row" style="margin:6px 0 4px"><span class="tag warnt">No summary</span><button class="g" type="button" data-a="sum" title="Summarize this chapter in Write">Summarize</button></div>` : ""}
+        ${c.summary ? `<div class="sumline">${esc(c.summary)}</div>` : needsSum ? `<div class="row" style="margin:6px 0 4px"><span class="tag${sumMiss ? " warnt" : ""}">${sumMiss ? "Needs a summary" : "No summary yet"}</span><button class="g" type="button" data-a="sum" title="Summarize this chapter in Write">Summarize</button></div>` : ""}
         ${sumStale(c) ? `<div class="row" style="margin:6px 0 4px"><span class="tag warnt">Summary outdated</span><button class="g" type="button" data-a="resum">Update</button><button class="g" type="button" data-a="sumok">Still accurate</button></div>` : ""}`;
       const q$ = sel2 => d.querySelector(sel2);
       const open = () => { f.ch = c.id; save(); tab = "write"; render(); };
@@ -2737,6 +2776,7 @@ function reviewBible(items, f, c, opt = {}) {
     const out = [], ex = it.ex;
     if (it.quote) out.push(`<div class="mute" style="margin-top:6px">${it.src ? "" : "From the chapter: "}${/^["\u201c]/.test(it.quote) ? esc(it.quote) : `\u201c${esc(it.quote)}\u201d`}</div>`);
     if (it.out) return out.join("");
+    if (it.proI) return out.join("") + `<label>Pronouns</label><select data-prv="${i}" aria-label="Pronouns: ${esc(it.name)}">${[...new Set([it.val, ...PRO_SET])].map(p => `<option ${p === it.val ? "selected" : ""}>${esc(p)}</option>`).join("")}</select><div class="mute" style="margin-top:4px">Tick this if it\u2019s right. The AI then follows these pronouns everywhere.</div>`;
     if (it.status) return out.join("") + ST_F.map(([k, l, ph]) => `<label>${l}</label><input data-st-${k}="${i}" value="${esc(it.w[k])}" maxlength="400" autocomplete="off" aria-label="${l}: ${esc(it.name)}" placeholder="Nothing noted">`).join("");
     if (it.clock) return out.join("") + clkHtml(it.clk, ix < 1, `data-ckr="${i}"`);
     if (it.life) return out.join("") + `<label>What happens in this chapter</label><select data-lst="${i}" aria-label="What happens: ${esc(it.name)}">${[["dead", "Dies"], ["alive", "Alive (born, brought back, or the truth comes out)"], ["fakedead", "Alive, but believed dead"], ["fakealive", "Dead, but believed alive"], ["unborn", "Not born yet"]].map(([k, t]) => `<option value="${k}" ${k === it.st ? "selected" : ""}>${t}</option>`).join("")}</select><label>Note</label><input data-lnt="${i}" maxlength="200" autocomplete="off" aria-label="Note: ${esc(it.name)}" value="${esc(it.note)}" placeholder="How"><label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:13px"><input type="checkbox" data-lon="${i}" ${it.only ? "checked" : ""} style="width:auto"><span>Only this chapter, then back to before</span></label>`;
@@ -2770,9 +2810,11 @@ function reviewBible(items, f, c, opt = {}) {
   };
   return new Promise(res => {
     const d = document.createElement("dialog"); d.className = "ask";
-    d.innerHTML = `<h3>${opt.title ? esc(opt.title) : f ? "Suggested updates" : "Bible suggestions"}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">${opt.intro ? esc(opt.intro) : "Untick anything you don't want. You can edit the text before applying."}${opt.send ? " \u201cAlways\u201d covers every chapter the entry is active in." : ""}</p>${opt.warn ? `<p style="margin:0 0 8px;font-size:14px;color:var(--warn)">${esc(opt.warn.trim())}</p>` : ""}${ask && !each ? `<label style="margin-top:0">These facts apply</label><select data-scope style="margin-bottom:8px"><option value="here">From \u201c${esc(c.title)}\u201d on (earlier chapters won\u2019t see them)</option><option value="all">To the whole story</option></select>` : ""}<div style="max-height:${ask && !each ? 44 : 55}vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" ${it.off ? "" : "checked"}><span><b>${it.qn ? "You decide" : it.status || it.bond || it.clock || it.life ? "Set" : it.ox ? (it.ox.kind === "beat" ? "Mark as written" : "Mark as resolved") : it.sendOnly ? "Change sending" : it.action === "update" ? "Update" : "Add"}</b> \u00b7 ${esc(it.type)}${it.secret || it.out ? "" : " \u00b7 " + esc(it.name)}</span></label>${it.src ? `<div style="font-size:13px;font-weight:600;color:var(--${it.src === "story" || it.src === "asked" ? "acctx" : "warn"})">${{ asked: "You asked for this", story: "From your story", canon: "From canon: check it\u2019s right", unsure: "Not found in your story: check it" }[it.src]}</div>` : ""}${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.near ? `<div class="mute">You already have \u201c${esc(it.near)}\u201d. Skip this if it\u2019s the same one.</div>` : ""}${it.qn ? `<div style="margin-top:6px">${esc(it.qn)}</div>` : ""}${it.old && !it.sendOnly ? `<div class="mute" style="margin-top:6px">${it.status || it.bond || it.clock || it.life ? "Before" : "Current"}: ${esc(it.old)}</div>${it.edit ? `<details class="more"><summary>See what changes</summary><div class="diff-box">${diffHtml(it.old, it.text)}</div></details>` : ""}` : ""}${it.ox ? `<div style="margin-top:6px">${esc(it.text)}</div>` : it.sendOnly || it.status || it.bond || it.clock || it.life || it.looks ? "" : `<textarea data-t="${i}" rows="3" style="margin-top:6px" aria-label="${it.qn ? "Your answer" : "New text"}: ${esc(it.name)}" ${it.qn ? `data-ans="${i}" placeholder="Your answer. Leave empty to skip."` : ""}>${esc(it.text)}</textarea>`}${ctl(it, i)}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
+    d.innerHTML = `<h3>${opt.title ? esc(opt.title) : f ? "Suggested updates" : "Bible suggestions"}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">${opt.intro ? esc(opt.intro) : "Untick anything you don't want. You can edit the text before applying."}${opt.send ? " \u201cAlways\u201d covers every chapter the entry is active in." : ""}</p>${opt.warn ? `<p style="margin:0 0 8px;font-size:14px;color:var(--warn)">${esc(opt.warn.trim())}</p>` : ""}${ask && !each ? `<label style="margin-top:0">These facts apply</label><select data-scope style="margin-bottom:8px"><option value="here">From \u201c${esc(c.title)}\u201d on (earlier chapters won\u2019t see them)</option><option value="all">To the whole story</option></select>` : ""}<div style="max-height:${ask && !each ? 44 : 55}vh;overflow:auto">${items.map((it, i) => `<div class="item" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" data-i="${i}" ${it.off ? "" : "checked"}><span><b>${it.qn ? "You decide" : it.proI || it.status || it.bond || it.clock || it.life ? "Set" : it.ox ? (it.ox.kind === "beat" ? "Mark as written" : "Mark as resolved") : it.sendOnly ? "Change sending" : it.action === "update" ? "Update" : "Add"}</b> \u00b7 ${esc(it.type)}${it.secret || it.out ? "" : " \u00b7 " + esc(it.name)}</span></label>${it.src ? `<div style="font-size:13px;font-weight:600;color:var(--${it.src === "story" || it.src === "asked" ? "acctx" : "warn"})">${{ asked: "You asked for this", story: "From your story", canon: "From canon: check it\u2019s right", unsure: "Not found in your story: check it" }[it.src]}</div>` : ""}${it.reason ? `<div class="mute">${esc(it.reason)}</div>` : ""}${it.near ? `<div class="mute">You already have \u201c${esc(it.near)}\u201d. Skip this if it\u2019s the same one.</div>` : ""}${it.qn ? `<div style="margin-top:6px">${esc(it.qn)}</div>` : ""}${it.old && !it.sendOnly ? `<div class="mute" style="margin-top:6px">${it.status || it.bond || it.clock || it.life ? "Before" : "Current"}: ${esc(it.old)}</div>${it.edit ? `<details class="more"><summary>See what changes</summary><div class="diff-box">${diffHtml(it.old, it.text)}</div></details>` : ""}` : ""}${it.ox ? `<div style="margin-top:6px">${esc(it.text)}</div>` : it.proI || it.sendOnly || it.status || it.bond || it.clock || it.life || it.looks ? "" : `<textarea data-t="${i}" rows="3" style="margin-top:6px" aria-label="${it.qn ? "Your answer" : "New text"}: ${esc(it.name)}" ${it.qn ? `data-ans="${i}" placeholder="Your answer. Leave empty to skip."` : ""}>${esc(it.text)}</textarea>`}${ctl(it, i)}</div>`).join("")}</div><div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Discard</button><button class="b" type="button" data-v="ok">Apply selected</button></div>`;
     document.body.appendChild(d);
     let out = null; d.querySelectorAll("[data-ckr]").forEach(r => clkWire(r)); LOOK_F.forEach(k => d.querySelectorAll(`[data-lk-${k}]`).forEach(t => { t.oninput = () => { d.querySelector(`[data-i="${t.getAttribute("data-lk-" + k)}"]`).checked = true; }; })); d.querySelectorAll("[data-ans]").forEach(t => { t.oninput = () => { d.querySelector(`[data-i="${t.dataset.ans}"]`).checked = !!t.value.trim(); }; });
+    // Pronouns need their character: ticking them ticks a new entry for that name, and dropping the entry drops them.
+    items.forEach((it, i) => { const box = j => d.querySelector(`[data-i="${j}"]`); if (it.proI) { const m = items.findIndex(y => !y.proI && y.action === "add" && y.type === "character" && nkey(y.name) === nkey(it.name)), on = () => { if (box(i).checked && m > -1) box(m).checked = true; }; box(i).addEventListener("change", on); d.querySelector(`[data-prv="${i}"]`).onchange = () => { box(i).checked = true; on(); }; if (m > -1) box(m).addEventListener("change", () => { if (!box(m).checked) box(i).checked = false; }); } });
     const val = (k, i) => { const e = d.querySelector(`[data-${k}="${i}"]`); return e ? e.value : null; };
     d.querySelectorAll("button[data-v]").forEach(b => b.onclick = () => {
       if (b.dataset.v === "ok") {
@@ -2781,6 +2823,7 @@ function reviewBible(items, f, c, opt = {}) {
           if (!d.querySelector(`[data-i="${i}"]`).checked) return null;
           const w = scope ? scope.value : val("when", i), sd = val("send", i);
           if (it.qn) { const t = val("t", i).trim(); return { ...it, text: t && it.qn + " " + t }; }
+          if (it.proI) return { ...it, val: val("prv", i) };
           if (it.status) return { ...it, w: { ...it.w, ...Object.fromEntries(ST_F.map(([k]) => [k, val("st-" + k, i).trim()])) } };
           if (it.clock) { const k = clkRead(d.querySelector(`[data-ckr="${i}"]`)); return { ...it, clk: k, text: k ? "x" : "" }; }
           if (it.looks) return { ...it, w: Object.fromEntries(LOOK_F.map(k => [k, val("lk-" + k, i).trim()])), here: w === "here" };
@@ -3141,20 +3184,20 @@ const REL_SYN = [["sister", "sis"], ["brother", "bro"], ["dad", "father", "papa"
 const relCanon = w => { w = nkey(w).replace(/^(?:big|little|older|younger|elder|baby|kid|half|step)[ -]?/, ""); const g = REL_SYN.find(a => a.includes(w)); return g ? g[0] : w; };
 const SAY = "said|says|asked|asks|replied|replies|added|adds|muttered|mutters|murmured|murmurs|whispered|whispers|called|calls|shouted|shouts|yelled|yells|snapped|snaps|sighed|sighs|answered|answers|continued|admitted|insisted|explained|grumbled|hissed|mumbled|told|tells|offered|repeated|agreed|joked|teased|warned|breathed|began|went on|pointed out|cut in|managed|croaked|laughed|scoffed|huffed|drawled";
 function speakerOf(f, para, a, b) {
-  const NM = "([\\p{Lu}][\\p{L}\\p{M}'’-]*(?:\\s+[\\p{Lu}][\\p{L}\\p{M}'’-]*)?)", who = t => { if (/^I$/.test(t)) return "pov"; const e = findChar(f, t.replace(/['’]s$/, "").replace(/-(?:kun|san|chan|sama|senpai|sensei|dono|chin|tan)$/i, "")); return e && e.type === "character" ? e : null; };
+  para = straight(para); const NM = "((?:" + ABBR + "\\.\\s+)?[\\p{Lu}][\\p{L}\\p{M}'’-]*(?:\\s+[\\p{Lu}][\\p{L}\\p{M}'’-]*){0,2})", TH = "(?:the\\s+)?", who = t => { if (/^I$/.test(t)) return "pov"; const e = findChar(f, t.replace(/['’]s$/, "")); return e && e.type === "character" ? e : null; };
   const after = para.slice(b), before = para.slice(0, a);
-  let m = after.match(new RegExp("^[\\s,.!?—–-]*(?:" + NM + "\\s+(?:" + SAY + ")\\b|(?:" + SAY + ")\\s+" + NM + ")", "u")); if (m) return who(m[1] || m[2]) || (/^(?:he|she|they)$/i.test(m[1] || m[2]) ? 0 : 0);
+  let m = after.match(new RegExp("^[\\s,.!?—–-]*(?:" + TH + NM + "\\s+(?:" + SAY + ")\\b|(?:" + SAY + ")\\s+" + TH + NM + ")", "u")); if (m) return who(m[1] || m[2]) || (/^(?:he|she|they)$/i.test(m[1] || m[2]) ? 0 : 0);
   if (new RegExp("^[\\s,.!?—–-]*(?:he|she|they|you)\\s+(?:" + SAY + ")\\b", "iu").test(after)) return 0;   // "he said": not sure who
   if (new RegExp("^[\\s,.!?—–-]*I\\s+(?:" + SAY + ")\\b", "u").test(after)) return "pov";
-  m = before.match(new RegExp("(?:^|[.!?]['\"”]?\\s+)" + NM + "\\s+(?:" + SAY + ")\\b[^.!?\"“]*[,:]?\\s*$", "u")); if (m) return who(m[1]);
+  m = before.match(new RegExp("(?:^|[.!?]['\"”]?\\s+|,\\s+)" + TH + NM + "\\s+(?:" + SAY + ")\\b[^.!?\"“]*[,:]?\\s*$", "u")); if (m) return who(m[1]);
   // An action beat: the sentence next to the line, if it starts with a name or "I". One starting with "he" or "she" isn't used.
   const out = t => t.replace(/“[^”]*(?:”|$)|"[^"]*(?:"|$)/g, "\u00b6"), bn = out(before).split("\u00b6").pop().trim(), an = out(after).split("\u00b6")[0].trim();   // only the words outside quotes, between this line and the next
-  const beat = (bn ? bn.split(/(?<=[.!?])\s+/).pop() : "") || (an.replace(/^[\s,.!?—–-]+/, "").split(/(?<=[.!?])\s+/)[0] || "");
+  const beat = (bn ? bn.split(SENT_RX).pop() : "") || (an.replace(/^[\s,.!?—–-]+/, "").split(SENT_RX)[0] || "");
   m = beat.match(new RegExp("^" + NM + "(?:['’]s)?\\s+[\\p{Ll}]", "u")); if (m && !/^(?:He|She|They|It|The|A|An|His|Her|Their|Its|This|That|Then|When|But|And|So)$/.test(m[1])) return who(m[1]) || 0;
   return 0;
 }
 function relHits(f, text, notes, pov) {
-  const out = new Set(), R = []; f.bible.forEach(e => { if (e.type !== "character") return; String(e.aliases || "").split(",").forEach(a => { const m = a.trim().match(/^(.+?)['’]s\s+(.+)$/); if (!m || !REL.test(m[2].trim())) return; const o = findChar(f, m[1].trim()); if (o) R.push({ e, o, w: relCanon(m[2]) }); }); });
+  const out = new Set(), R = []; f.bible.forEach(e => { if (e.type !== "character") return; String(e.aliases || "").split(",").forEach(a => { const m = a.trim().match(POSS_RX); if (!m || !REL.test(m[2].trim())) return; const o = findChar(f, m[1].trim()); if (o) R.push({ e, o, w: relCanon(m[2]) }); }); });
   if (!R.length) return out;
   const words = [...new Set(R.flatMap(x => REL_SYN.find(g => g[0] === x.w) || [x.w]))].sort((a, b) => b.length - a.length).join("|");
   const re = new RegExp("(^|[^\\p{L}])(?:(my|her|his|their|our|your)\\s+)?(?:(?:big|little|older|younger|elder|baby|kid|half|step)[ -]?)?(" + words + ")(?![\\p{L}])", "giu");
@@ -3259,10 +3302,35 @@ function applyOutline(f, c, it, n) {
   o.done = true; o.dch = c.id; o.ev = evFor(f, c.id, it.quote); n[o.kind === "beat" ? "nw" : "nr"]++;
 }
 // Writes the approved suggestions. "here" keeps the old text for earlier chapters by adding a version from chapter c on.
+/* Pronouns a chapter states outright ("They use they/them", "Why do you keep saying 'they'?"). Never taken from the narration just using he or she, and never set without the author:
+   each is a suggestion of its own that starts unticked. The quote has to be in the text word for word and has to be about the pronouns. Pronouns the author has set are left alone. */
+const PRO_ASK = `\n\nPRONOUN ITEMS: in the same array, also return an item for a character with no pronouns listed above, only when the text itself states their pronouns outright: someone says what they are, corrects another person, or the word is asked about or explained. Narration or dialogue that simply uses he, she or they for someone does not count. Each has:\n- "action": "pronouns"\n- "name"\n- "pronouns": such as "they/them"\n- "quote": 3 to 20 words copied exactly from the text, including the pronoun itself, that state them\nNever guess. Most chapters have none. At most 4.`;
+const PRO_FORMS = { she: ["she", "her", "hers"], he: ["he", "him", "his"], they: ["they", "them", "their", "theirs"], it: ["it", "its"] };
+function proVal(v) {
+  v = nkey(v).replace(/\s*\/\s*/g, "/").replace(/\s+pronouns?$/, ""); const set = PRO_SET.find(p => p === v || p.split("/")[0] === v || (p.split("/").every(w => PRO_FORMS[p.split("/")[0]] && PRO_FORMS[p.split("/")[0]].includes(w)) && v.split("/").length > 2 && v.split("/").every(w => (PRO_FORMS[p.split("/")[0]] || []).includes(w))));
+  return set || (/^[\p{L}]{1,12}(?:\/[\p{L}]{1,12}){1,3}$/u.test(v) ? v : "");
+}
+function proStated(text, val, q) {
+  const n = normQ(q); if (!n || !normQ(text).includes(n)) return false;
+  const w = "(?:" + [...new Set(val.split("/").flatMap(x => PRO_FORMS[x] || [x]))].join("|") + ")", t = straight(q).replace(/[\u201c\u201d]/g, '"'), is = r => new RegExp(r, "iu").test(t), end = "(?=\\s*(?:[.,;:!?\"']|$|(?:and|or|now|not|these|instead)\\b))";
+  return (is("\\bpronouns?\\b") && is("(?<![\\p{L}])" + w + "(?![\\p{L}])")) || is("(?<![\\p{L}])" + w + "/[\\p{L}]+") || is("['\"*]" + w + "[,.]?['\"*]") || is("\\b(?:go|goes|going) by " + w + end) || is("\\bprefers? (?:to be called )?" + w + end);
+}
+const isProX = x => !!x && x.action === "pronouns";
+const proFree = e => !!e && e.type === "character" && !(e.pro || "").trim() && !(e.pv || []).length;
+function proItems(f, text, arr) {
+  const seen = new Set();
+  return arr.filter(x => isProX(x) && typeof x.name === "string" && x.name.trim() && typeof x.pronouns === "string" && typeof x.quote === "string").map(x => {
+    const e = findChar(f, x.name), name = e ? e.name : x.name.trim(), val = proVal(x.pronouns), k = nkey(name);
+    if (!val || seen.has(k) || (e && !proFree(e)) || !proStated(text, val, x.quote)) return null; seen.add(k);
+    return proItem(name, val, x.quote.trim(), e && e.id);
+  }).filter(Boolean).slice(0, 4);
+}
+const proItem = (name, val, quote, id) => ({ proI: true, action: "update", type: "pronouns", name, val, quote, off: true, text: "x", old: "", reason: "", ...(id ? { id } : {}) });
+function applyPro(f, it) { const e = (it.id && f.bible.find(x => x.id === it.id)) || findChar(f, it.name), v = String(it.val || "").trim().slice(0, 60); if (!v || !proFree(e)) return false; e.pro = v; return true; }
 function applyScan(f, c, picked) {
   const ix = f.chapters.indexOf(c), n = { na: 0, nu: 0, nt: 0, on: 0, off: 0, ns: 0, us: 0, nw: 0, nr: 0, no: 0, st: 0, vw: 0, ck: 0 };
   picked.forEach(it => {
-    if (it.secret || it.out || it.status || it.bond || it.clock || it.life || it.looks) return;
+    if (it.secret || it.out || it.status || it.bond || it.clock || it.life || it.looks || it.proI) return;
     const ex = f.bible.find(e => nkey(e.name) === nkey(it.name)), here = it.here && ix > 0;
     if (!ex) {
       if (!it.text || (it.strict && it.action === "update")) return;
@@ -3281,6 +3349,7 @@ function applyScan(f, c, picked) {
     }
     if (it.canSend && !!it.pin !== !!ex.pin) { ex.pin = !!it.pin; n[ex.pin ? "on" : "off"]++; }
   });
+  picked.forEach(it => { if (it.proI && applyPro(f, it)) n.pr = (n.pr || 0) + 1; });
   picked.forEach(it => { if (it.life && applyLife(f, c, it)) n.lf = (n.lf || 0) + 1; if (it.looks && applyLook(f, c, it)) { const k = it.here && f.chapters.indexOf(c) > 0 ? "lt" : "lo"; n[k] = (n[k] || 0) + 1; } });
   picked.forEach(it => { if (it.secret) applySecret(f, c, it, n); else if (it.bond) { applyBond(f, c, it); n.vw++; } else if (it.clock) { if (it.clk) { c.clk = { ...it.clk }; n.ck++; } } else if (it.out) applyOutline(f, c, it, n); else if (it.status) { putStatus(f, c, it.name, { at: it.w.at, cond: it.w.cond, has: it.w.has }); if (!it.chat || !c.stSig) c.stSig = textSig(c.text); n.st++; } });   // after the entries, so new characters can be linked
   return n;
@@ -3323,11 +3392,11 @@ function scanAsk(f, c, opt = {}) {
   const vwPrev = opt.view ? (f.bonds || []).map(x => { const n = bondAt(f, x, ix).now; return n ? `- ${bdName(f, x)}: ${bdText(n)}` : ""; }).filter(Boolean).join("\n").slice(0, 8000) : "";
   const vwTask = opt.view ? `\n\nVIEW ITEMS: in the same array, also return an item when this chapter changes how one named character sees another, or clearly shows it for a pair with no current view. Each direction is its own item: A may trust B while B does not trust A. Describe how things stand at the END of the ${part ? "text below" : "chapter"}. Each has:\n- "action": "view"\n- "from": the character whose view it is\n- "to": the character they are looking at\n- "feels": what they privately feel about, believe about or want from the other\n- "shows": how they act toward them, where that differs or matters\n- "calls": a nickname or form of address they use for them in the text; "" if nothing notable\n- "label": the view in 2 to 5 words, such as "Quietly curious" or "Trusts her eye"\n- "turning": true only if this chapter lastingly changes how they see the other, such as a fight, a betrayal, a confession or trust won; false if it only adds a lasting detail to the current view\n- "quote" and "reason" as above\nUnder 25 words a field. Most chapters have no turning point for most pairs. With "turning" false, keep what is still true in the current view and work the detail in, instead of describing the chapter. Give the full current view, not only what changed. A mood that passes within the chapter is not a change, and neither is the current view shown again or in new words: return nothing for those. For a pair with no current view, return one only if later chapters need it, not for a single friendly, polite or teasing moment between side characters. Views can get worse as well as better. Never make a feeling stronger, or romantic, than the text shows. At most 4.` : "";
   const ckNow = clockLines(f, ix), ckTask = opt.clock && !c.clk && !(part && part.i) ? `\n\nTIME ITEM: in the same array, also return one item saying when this chapter happens, if the text shows it:\n- "action": "time"\n${ix ? `- "gap": when it starts compared with the end of the previous chapter: "right_after", "same_day", "next_day", "later", or "flashback" if it happens before the previous chapter; "" if the text doesn't show it\n- "amount" and "unit": for "later" and "flashback", how much time, as a number and "hours", "days", "weeks", "months" or "years"; leave them out if the text doesn't say\n` : ""}- "when": the date or time of day it opens, in a few words; "" if not shown\n${part ? "" : `- "covers_amount" and "covers_unit": how much story time the chapter covers, only if it is more than a few hours\n`}- "quote" and "reason" as above\nNever guess. Leave the item out if the text shows none of this.` : "";
-  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bible || "(empty)"}${ckNow ? "\n\nSTORY CLOCK (chapters so far):\n" + ckNow : ""}${ckTask && ix ? "\n\nEND OF THE PREVIOUS CHAPTER (only for judging how much time passed):\n" + f.chapters[ix - 1].text.trim().slice(-600) : ""}${opt.view ? "\n\nHOW CHARACTERS CURRENTLY SEE EACH OTHER:\n" + (vwPrev || "(not recorded)") : ""}${opt.sec ? "\n\nCURRENT SECRETS:\n" + (secList || "(none)") : ""}${opt.out ? "\n\nCURRENT OUTLINE:\n" + (outList || "(none)") + (outDone ? "\nALREADY FINISHED (do not add again): " + outDone : "") : ""}${opt.stat ? `\n\nSTATUS BEFORE THIS ${part ? "PART" : "CHAPTER"}:\n` + (stPrev || "(not recorded)") : ""}\n\nCHAPTER ${ix + 1} OF ${f.chapters.length}, "${c.title}"${part ? ` (part ${part.i + 1} of ${part.n} of a long chapter${part.i ? ". The notes above already include what the earlier parts showed, so report only what this part adds or changes" : ""})` : ""}:\n${part && part.prev ? "[The part before ended: ..." + part.prev + "]\n\n" : ""}${body}\n\nTASK: Propose bible changes based on this chapter. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated, optional\n- "text": 1 to 3 concrete sentences; for an update, the full replacement text for that entry${extraFields}\n- "quote": 5 to 20 words copied exactly from the chapter that show it\n- "reason": under 12 words${sharedLine(f)}\nRules: include only facts established in the chapter text and never invent. Do not repeat facts already in the bible. Prefer a few useful items, at most 8. New named characters, new rules or abilities, changed relationships or status, new places and new named weapons qualify. ${WEAPON_RULE} Leave out unnamed people (\"the man\", \"a guard\") unless the chapter makes clear they will matter again; then name the entry by who they are, such as \"Valek\'s Faunus aide\", and never invent a name. Words like Father, Mom or Sister mean someone different depending on who says them: never use one as a name or alias. Write about each character with the pronouns listed for them, and never add, change or guess anyone\'s pronouns or gender. Appearance, age and beliefs listed as set by the author are kept by the author: do not repeat them in entry text, and give a lasting change to how someone looks, dresses, how old they are or act, what they remember or what they believe only as a short reason on their update. Keep to each character\'s life status as listed: if this chapter shows someone die, be born or come back to life, say so in their entry text and reason.${extraRules}${secTask}${outTask}${stTask}${lfTask}${vwTask}${ckTask}${secTask || outTask || stTask || vwTask || ckTask ? "\n\n" : " "}${opt.many ? "You are reading the whole story one chapter at a time, so report only what later chapters need to stay consistent, and update an entry only when something lasting changes. " : ""}If nothing qualifies, return [].${opt.note ? "\n\nTHE AUTHOR ASKS YOU TO LOOK FOR (include it if the chapter supports it): " + opt.note : ""}`;
+  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bible || "(empty)"}${ckNow ? "\n\nSTORY CLOCK (chapters so far):\n" + ckNow : ""}${ckTask && ix ? "\n\nEND OF THE PREVIOUS CHAPTER (only for judging how much time passed):\n" + f.chapters[ix - 1].text.trim().slice(-600) : ""}${opt.view ? "\n\nHOW CHARACTERS CURRENTLY SEE EACH OTHER:\n" + (vwPrev || "(not recorded)") : ""}${opt.sec ? "\n\nCURRENT SECRETS:\n" + (secList || "(none)") : ""}${opt.out ? "\n\nCURRENT OUTLINE:\n" + (outList || "(none)") + (outDone ? "\nALREADY FINISHED (do not add again): " + outDone : "") : ""}${opt.stat ? `\n\nSTATUS BEFORE THIS ${part ? "PART" : "CHAPTER"}:\n` + (stPrev || "(not recorded)") : ""}\n\nCHAPTER ${ix + 1} OF ${f.chapters.length}, "${c.title}"${part ? ` (part ${part.i + 1} of ${part.n} of a long chapter${part.i ? ". The notes above already include what the earlier parts showed, so report only what this part adds or changes" : ""})` : ""}:\n${part && part.prev ? "[The part before ended: ..." + part.prev + "]\n\n" : ""}${body}\n\nTASK: Propose bible changes based on this chapter. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated, optional\n- "text": 1 to 3 concrete sentences; for an update, the full replacement text for that entry${extraFields}\n- "quote": 5 to 20 words copied exactly from the chapter that show it\n- "reason": under 12 words${sharedLine(f)}\nRules: include only facts established in the chapter text and never invent. Do not repeat facts already in the bible. Prefer a few useful items, at most 8. New named characters, new rules or abilities, changed relationships or status, new places and new named weapons qualify. ${WEAPON_RULE} Leave out unnamed people (\"the man\", \"a guard\") unless the chapter makes clear they will matter again; then name the entry by who they are, such as \"Valek\'s Faunus aide\", and never invent a name. Words like Father, Mom or Sister mean someone different depending on who says them: never use one as a name or alias. Write about each character with the pronouns listed for them, and never add, change or guess anyone\'s pronouns or gender in an entry. Appearance, age and beliefs listed as set by the author are kept by the author: do not repeat them in entry text, and give a lasting change to how someone looks, dresses, how old they are or act, what they remember or what they believe only as a short reason on their update. Keep to each character\'s life status as listed: if this chapter shows someone die, be born or come back to life, say so in their entry text and reason.${extraRules}${secTask}${outTask}${stTask}${lfTask}${vwTask}${ckTask}${PRO_ASK}${secTask || outTask || PRO_ASK || stTask || vwTask || ckTask ? "\n\n" : " "}${opt.many ? "You are reading the whole story one chapter at a time, so report only what later chapters need to stay consistent, and update an entry only when something lasting changes. " : ""}If nothing qualifies, return [].${opt.note ? "\n\nTHE AUTHOR ASKS YOU TO LOOK FOR (include it if the chapter supports it): " + opt.note : ""}`;
   if (opt.chat) return { system: "You are a careful story editor who keeps a fanfiction's story notes in step with what its author decides in conversation.", user: chatNotesAsk(f, c, opt, { bible, secList, outList, outDone, lfNow, vwPrev, ckNow, time }), time, send, parse };
   return { system, user, time, send, parse };
   function parse(arr) {
-    arr = dropAmb(f, arr); if (opt.chat) arr = chatFill(f, ix, arr);
+    arr = dropAmb(f, arr); const prs = opt.chat ? [] : proItems(f, c.text, arr); arr = arr.filter(x => !isProX(x)); if (opt.chat) arr = chatFill(f, ix, arr);
     const seen = new Map(), quote = x => typeof x.quote === "string" && hasQuote(c.text, x.quote) ? x.quote.trim() : "", items = arr.filter(x => x && x.action !== "secret" && x.action !== "outline" && x.action !== "status" && x.action !== "view" && x.action !== "time" && x.action !== "life" && x.action !== "look" && typeof x.name === "string" && x.name.trim()).map(x => {
       const ex = scanEntry(f, x.name, x.type), old = ex ? entText(f, ex, ix, true) : "", raw = typeof x.text === "string" ? x.text.trim() : "";
       const type = ex ? ex.type : TYPES.includes(x.type) ? x.type : "lore", canSend = type !== "rule", was = !!(ex && ex.pin);
@@ -3342,6 +3411,7 @@ function scanAsk(f, c, opt = {}) {
     if (opt.out) items.push(...outlineItems(f, c, arr, quote, outs));
     if (opt.stat) items.push(...lifeItems(f, c, arr, quote));
     if (opt.stat) { const its = statusItems(f, c, arr, quote); if (opt.chat) its.forEach(y => { y.chat = true; }); items.push(...its); if (!opt.chat && !its.length && c.state && arr.some(x => x && x.action === "status")) { c.stSig = textSig(c.text); if (S.fics.includes(f)) save(); } }   // re-read and nothing moved: up to date again
+    items.push(...prs);
     return items;
   }
 }
@@ -3626,7 +3696,7 @@ function scanMerge(f, draft, items) {
     return it;
   }).filter(Boolean).sort((a, b) => rank(a) - rank(b));
 }
-const scanBits = did => [[did.na, "added"], [did.nu, "updated"], [did.nt, did.nt === 1 ? "timeline change" : "timeline changes"], [did.ns, did.ns === 1 ? "secret added" : "secrets added"], [did.us, did.us === 1 ? "secret updated" : "secrets updated"], [did.nw, did.nw === 1 ? "beat written" : "beats written"], [did.nr, did.nr === 1 ? "thread resolved" : "threads resolved"], [did.no, did.no === 1 ? "new thread" : "new threads"], [did.nb, did.nb === 1 ? "beat planned" : "beats planned"], [did.st, did.st === 1 ? "character status set" : "character statuses set"], [did.vw, did.vw === 1 ? "character view set" : "character views set"], [did.lf, did.lf === 1 ? "life change" : "life changes"], [did.lo, did.lo === 1 ? "appearance updated" : "appearances updated"], [did.lt, (did.lt === 1 ? "appearance change" : "appearance changes") + " starting in this chapter"], [did.ck, "chapter time set"], [did.on, "set to Always"], [did.off, "set to only when mentioned"]].filter(x => x[0]).map(x => x.join(" "));
+const scanBits = did => [[did.na, "added"], [did.nu, "updated"], [did.pr, did.pr === 1 ? "character\u2019s pronouns set" : "characters\u2019 pronouns set"], [did.nt, did.nt === 1 ? "timeline change" : "timeline changes"], [did.ns, did.ns === 1 ? "secret added" : "secrets added"], [did.us, did.us === 1 ? "secret updated" : "secrets updated"], [did.nw, did.nw === 1 ? "beat written" : "beats written"], [did.nr, did.nr === 1 ? "thread resolved" : "threads resolved"], [did.no, did.no === 1 ? "new thread" : "new threads"], [did.nb, did.nb === 1 ? "beat planned" : "beats planned"], [did.st, did.st === 1 ? "character status set" : "character statuses set"], [did.vw, did.vw === 1 ? "character view set" : "character views set"], [did.lf, did.lf === 1 ? "life change" : "life changes"], [did.lo, did.lo === 1 ? "appearance updated" : "appearances updated"], [did.lt, (did.lt === 1 ? "appearance change" : "appearance changes") + " starting in this chapter"], [did.ck, "chapter time set"], [did.on, "set to Always"], [did.off, "set to only when mentioned"]].filter(x => x[0]).map(x => x.join(" "));
 async function suggestBible(f, c, opt = {}) {
   const key = S.settings.key.trim();
   if (!key) return needKey();
@@ -3689,7 +3759,8 @@ async function runHist(f, chs, model, key) {
       setStatus(`Story timeline: reading ${n} of ${list.length} (${c.title})${failed ? ` \u00b7 ${failed} failed` : ""}`, "persist", stop);
       try {
         const { items } = await scanChapter(draft, dc, { time: true, sec: true, out: true, stat: true, view: true, clock: true, many: true }, model, key, sg, (i, k) => { if (k > 1) setStatus(`Story timeline: reading ${n} of ${list.length} (${c.title}, part ${i} of ${k})${failed ? ` \u00b7 ${failed} failed` : ""}`, "persist", stop); });
-        L = { sig, items: JSON.parse(JSON.stringify(items)).map(x => ({ ...x, strict: true })) }; fresh = true; streak = 0;
+        const had = new Set(Object.values(job.log).flatMap(y => y.items || []).filter(y => y.proI).map(y => nkey(y.name)));   // already waiting from another chapter
+        L = { sig, items: JSON.parse(JSON.stringify(items)).filter(x => !(x.proI && had.has(nkey(x.name)))).map(x => ({ ...x, strict: true })) }; fresh = true; streak = 0;
       } catch (e) { if (e.name === "AbortError" || sg.aborted) break; failed++; streak++; err = err || e.message; if (streak >= 3) break; continue; }
     }
     applyScan(draft, dc, L.items.filter(x => !x.off));
@@ -3702,6 +3773,7 @@ async function runHist(f, chs, model, key) {
 const histDep = it => it.secret ? "s:" + (it.sx ? it.sx.id : it.nid) : it.out ? "o:" + (it.ox ? it.ox.id : it.nid) : it.status || it.bond || it.clock || it.life ? "" : "b:" + nkey(it.name);
 const histMakes = it => it.secret ? !it.sx : it.out ? !it.ox : !it.status && !it.bond && !it.clock && !it.life && it.action === "add";
 function histLine(it) {
+  if (it.proI) return ["Pronouns", it.name, it.val];
   if (it.clock) return ["Story clock", it.name, clkItemTxt(it.clk)];
   if (it.bond) return [it.ask ? (it.turn ? "New turning point" : "Refines the current view") : "How they see each other", it.name, bdText(it.w)];
   if (it.life) return ["Life and death", it.name, LIFE_L[it.st] + (it.only ? ", this chapter only" : "") + (it.note ? ": " + it.note : "")];
@@ -3714,7 +3786,7 @@ function histLine(it) {
 function histReview(f, job) {
   return new Promise(res => {
     const groups = histItems(f, job), all = groups.flatMap(g => g.items); let out = null;
-    const d = openSheet("Review story timeline", `<div data-h></div><div class="mute" style="margin:4px 0 8px">Everything is ticked to start. Untick what you don\u2019t want, or tap Edit to change it. Each change applies from its chapter on.</div><div data-l></div><div class="row" style="position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));margin:12px -14px 0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line)"><button class="b" type="button" data-a="ok"></button><button class="g" type="button" data-a="later">Save for later</button></div>`), q$ = a => d.querySelector(a), l = q$("[data-l]");
+    const d = openSheet("Review story timeline", `<div data-h></div><div class="mute" style="margin:4px 0 8px">Everything is ticked to start${all.some(x => x.proI) ? ", except pronouns: tick those if they\u2019re right" : ""}. Untick what you don\u2019t want, or tap Edit to change it. Each change applies from its chapter on.</div><div data-l></div><div class="row" style="position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));margin:12px -14px 0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line)"><button class="b" type="button" data-a="ok"></button><button class="g" type="button" data-a="later">Save for later</button></div>`), q$ = a => d.querySelector(a), l = q$("[data-l]");
     const boxes = new Map(), heads = [];
     const sync = () => {
       const on = all.filter(x => !x.off).length; all.forEach(x => { const b = boxes.get(x); if (b) b.checked = !x.off; });
@@ -4064,19 +4136,44 @@ function findEntry(list, name) {
    Returns [[name, [entries]]]. */
 // Other names written in a character's entry: name -> [entries]. One owner means the author said who it is.
 function aliasOwners(f) { const m = new Map(); f.bible.forEach(e => { if (e.type !== "character") return; String(e.aliases || "").split(",").map(nkey).filter(k => k && !REL.test(k)).forEach(k => { const a = m.get(k) || []; if (!a.includes(e)) a.push(e); m.set(k, a); }); }); return m; }
+/* A family name of more than one word, such as "Xiao Long", counts as one name when another character's name ends in the same words, or an alias uses them
+   ("Ms. Xiao Long"). Otherwise the family name is the last word, as before. */
+function famTails(f) {
+  const cs = f.bible.filter(e => e.type === "character" && e.name), by = new Map();
+  cs.forEach(e => { const { ws } = nameParts(e.name); for (let k = 1; k < ws.length - 1; k++) { const t = ws.slice(k).join(" ").toLowerCase(), a = by.get(t) || new Set(); a.add(e); by.set(t, a); } });
+  const al = cs.map(e => nkey(e.aliases || "")).join(",");
+  return t => (by.get(t) || new Set()).size > 1 || new RegExp("(^|[^\\p{L}])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "u").test(al);
+}
+function famName(f, e, isTail) { const { ws } = nameParts(e.name); if (ws.length < 2) return ""; for (let k = 1; k < ws.length - 1; k++) { const t = ws.slice(k).join(" "); if ((isTail || (isTail = famTails(f)))(t.toLowerCase())) return t; } return ws[ws.length - 1]; }
+// Every character a written name could mean: "Miss Schnee" is any of the Schnees. findChar gives one only when there is exactly one.
+/* "Miss Schnee" is not Whitley, "Mr. Schnee" is not Weiss, and neither title is someone who is only they/them (an alias such as "Miss Gorgon" still counts): a gendered title leaves out characters whose pronouns say otherwise. Someone with no pronouns set, mixed ones,
+   pronouns that change during the story, or an older name or pronouns that some people still use, is never left out. */
+const proOnly = e => { if (!e || (e.pv || []).length || e.opro || e.oname) return ""; const p = nkey(e.pro); return /^he(?:\/him(?:\/his)?)?$/.test(p) ? "he" : /^she(?:\/her(?:\/hers)?)?$/.test(p) ? "she" : /^they(?:\/them(?:\/theirs?)?)?$/.test(p) ? "they" : ""; };
+const titlePro = t => /(?:^|[^\p{L}])(?:miss|ms\.?|mrs\.?)\s+$/iu.test(t) ? "she" : /(?:^|[^\p{L}])(?:mr\.?|mister)\s+$/iu.test(t) ? "he" : "";
+const titleOk = (hay, i, e) => { const p = proOnly(e); if (!p) return true; const t = titlePro(hay.slice(Math.max(0, i - 12), i)); return !t || t === p; };
+const titleFits = (name, e) => { const m = straight(name).match(/(?:^|\s)(?:miss|ms\.?|mrs\.?|mr\.?|mister)\s+/iu); return !m || titleOk(m[0], m[0].length, e); };
+function charsFor(f, name) {
+  const cs = f.bible.filter(x => x.type === "character" && x.name), k = nkey(name); if (!k) return [];
+  const ex = cs.filter(e => nkey(e.name) === k); if (ex.length) return ex;
+  const al = cs.filter(e => String(e.aliases || "").split(",").some(a => nkey(a) === k)); if (al.length) return al;
+  const parts = t => nkey(stripHon(t).replace(ABBR_RX, "$1")).split(/[^\p{L}\p{N}'’]+/u).filter(x => x.length > 1 && !STOP.has(x) && !["mr", "ms", "dr", "prof"].includes(x));
+  const a = parts(name); return a.length ? cs.filter(e => { const b = parts(e.name); return a.every(x => b.includes(x)) && titleFits(name, e); }) : [];
+}
 function sharedNames(f) {
-  const by = new Map(), add = (t, e) => { const k = nkey(t); if (!k || k.length < 2 || STOP.has(k)) return; const y = by.get(k) || { t: t.trim(), es: new Set() }; y.es.add(e); by.set(k, y); };
-  f.bible.filter(e => e.type === "character" && e.name).forEach(e => { String(e.aliases || "").split(",").filter(a => !REL.test(a.trim())).forEach(a => add(a, e)); const { ws } = nameParts(e.name); if (ws.length > 1) add(ws[ws.length - 1], e); });
+  const tails = famTails(f), by = new Map(), add = (t, e) => { const k = nkey(t); if (!k || k.length < 2 || STOP.has(k)) return; const y = by.get(k) || { t: t.trim(), es: new Set() }; y.es.add(e); by.set(k, y); };
+  f.bible.filter(e => e.type === "character" && e.name).forEach(e => { String(e.aliases || "").split(",").filter(a => !REL.test(a.trim())).forEach(a => add(a, e)); const { ws } = nameParts(e.name); if (ws.length > 1) add(famName(f, e, tails), e); });
   const own = aliasOwners(f);
   return [...by].filter(([k, y]) => y.es.size > 1 && !f.bible.some(e => nkey(e.name) === k) && !(own.has(k) && own.get(k).length === 1)).map(([, y]) => [y.t, [...y.es]]);
 }
 const sharedLine = f => { const a = sharedNames(f); return a.length ? `\n\nNAMES SHARED BY MORE THAN ONE CHARACTER (a name here on its own does not say which one is meant. Work out who it is from the scene, such as a title, rank, age or who is speaking, and always give the full name. If the text doesn't make it clear, leave that item out): ${a.map(([t, es]) => `${t} (${es.map(e => e.name).join(", ")})`).join("; ")}` : ""; };
 // Would this name, given alone, mean more than one character? Then an AI suggestion that uses it is dropped instead of guessed.
+// "Ruby's sister", and "Weiss' sister" for a name ending in s.
+const POSS_RX = /^(.+?)(?:['’]s|(?<=s)['’])\s+(.+)$/;
 const REL = /^(?:the |my |your |our |her |his |their )?(?:(?:big|little|older|younger|elder|baby|kid|half|step)[ -]?)?(?:father|mother|dad|daddy|mom|mommy|mum|mummy|papa|mama|pa|ma|sister|brother|sis|bro|uncle|auntie|aunt|grandma|grandpa|grandmother|grandfather|granny|son|daughter|husband|wife|boss|cousin|niece|nephew|parents?|family|twin|stepmom|stepdad)$/i;
 // "Jacques Schnee" in a Bible with Weiss and Winter Schnee is someone new, not a guess: besides the shared name there is a capitalised one that is no title or description.
 const NOT_NAME = new Set("specialist student heiress heir huntsman huntress knight commander chief judge mayor hero pro soldier guard councilman councilwoman counselor teacher coach nurse elder younger older eldest youngest senior junior first second third late former new other real original one both twins sisters brothers siblings family household clan house man woman boy girl kid child baby patriarch matriarch".split(" "));
 const givenName = (n, shared) => String(n).split(/[^\p{L}\p{M}\p{N}'\u2019-]+/u).some(w => { const k = nkey(w); return k.length > 1 && /^\p{Lu}/u.test(w) && !shared.includes(k) && !STOP.has(k) && !TITLES.has(k) && !NOT_NAME.has(k) && !["ms", "prof"].includes(k) && !REL.test(k); });
-const ambName = (f, n) => { const k = nkey(n); if (REL.test(k) && !f.bible.some(e => nkey(e.name) === k)) return true; if (!k || f.bible.some(e => nkey(e.name) === k)) return false; return sharedNames(f).some(([t]) => nkey(t) === k) || (!findChar(f, n) && (() => { const p = k.split(/[^\p{L}\p{N}'’-]+/u).filter(x => x.length > 1 && !STOP.has(x)); const sh = sharedNames(f).map(([t]) => nkey(t)); return p.some(x => sh.includes(x)) && !givenName(n, sh); })()); };   // "Specialist Schnee", "the younger Miss Schnee": a title on a shared name is still a guess
+const ambName = (f, n) => { { const b = stripHon(n); if (b !== straight(n).trim()) { if (findChar(f, n)) return false; n = b; } } const k = nkey(n); if (REL.test(k) && !f.bible.some(e => nkey(e.name) === k)) return true; if (!k || f.bible.some(e => nkey(e.name) === k)) return false; return sharedNames(f).some(([t]) => nkey(t) === k) || (!findChar(f, n) && (() => { const p = k.split(/[^\p{L}\p{N}'’-]+/u).filter(x => x.length > 1 && !STOP.has(x)); const sh = sharedNames(f).map(([t]) => nkey(t)); return p.some(x => sh.includes(x)) && !givenName(n, sh); })()); };   // "Specialist Schnee", "the younger Miss Schnee": a title on a shared name is still a guess
 function dropAmb(f, arr) {
   const bad = n => typeof n === "string" && ambName(f, n), keep = a => Array.isArray(a) ? a.filter(y => !bad(typeof y === "string" ? y : y && y.name)) : typeof a === "string" ? a.split(",").filter(y => !bad(y)).join(",") : a;
   return (Array.isArray(arr) ? arr : []).filter(x => x && typeof x === "object" && !((bad(x.name) && (x.type === "character" || x.action === "status" || !x.type)) || bad(x.from) || bad(x.to))).map(x => x && x.action === "secret" ? { ...x, learned: keep(x.learned), knew: keep(x.knew), suspects: keep(x.suspects), wrong: keep(x.wrong), owner: bad(x.owner) ? "" : x.owner } : x);
@@ -4245,10 +4342,10 @@ async function aiText(model, key, system, user, maxTok, signal) {
 }
 async function summarizeChapter(c, model, key, sig) {
   const sys = "You are a careful story editor. Output only the summary, with no preamble.", t = c.text.trim();
-  if (t.length <= SUM_IN) return aiText(model, key, sys, `Summarize this chapter in at most 5 short lines, focusing on plot events, character changes and open threads.\n\n${t}`, 2000, sig);
+  if (t.length <= SUM_IN) return aiText(model, key, sys, `Summarize this chapter in at most 5 short lines, focusing on plot events, character changes and open threads.\n\n${t}`, SUM_MAX, sig);
   const parts = chunkText(t, SUM_IN), partial = [];   // a very long chapter: summarize each part, then combine
-  for (let i = 0; i < parts.length; i++) partial.push(await aiText(model, key, sys, `Summarize part ${i + 1} of ${parts.length} of a chapter in at most 5 short lines, focusing on plot events, character changes and open threads.\n\n${parts[i]}`, 2000, sig));
-  return aiText(model, key, sys, `These are summaries of consecutive parts of one chapter. Combine them into a summary of the whole chapter in at most 5 short lines.\n\n${partial.map((p, i) => `PART ${i + 1}:\n${p}`).join("\n\n")}`, 2000, sig);
+  for (let i = 0; i < parts.length; i++) partial.push(await aiText(model, key, sys, `Summarize part ${i + 1} of ${parts.length} of a chapter in at most 5 short lines, focusing on plot events, character changes and open threads.\n\n${parts[i]}`, SUM_MAX, sig));
+  return aiText(model, key, sys, `These are summaries of consecutive parts of one chapter. Combine them into a summary of the whole chapter in at most 5 short lines.\n\n${partial.map((p, i) => `PART ${i + 1}:\n${p}`).join("\n\n")}`, SUM_MAX, sig);
 }
 function bibleForPrompt(draft, blind) {
   let used = 0; const lines = [], names = [];
@@ -4262,7 +4359,7 @@ function bibleForPrompt(draft, blind) {
 // Folds the model's items into the working draft. `blind` marks entries whose full text the model could not see, so those are appended to rather than replaced.
 function applyDraft(draft, items, blind) {
   for (const x of items) {
-    if (!x || typeof x.name !== "string" || typeof x.text !== "string") continue;
+    if (isProX(x) || !x || typeof x.name !== "string" || typeof x.text !== "string") continue;
     const name = x.name.trim(), text = x.text.trim(); if (!name || !text) continue;
     const type = TYPES.includes(x.type) ? x.type : "lore", al = typeof x.aliases === "string" ? x.aliases : "", ex = findEntry(draft, name);
     if (ex) {
@@ -4275,9 +4372,9 @@ function applyDraft(draft, items, blind) {
 async function bibleBatch(f, draft, batch, model, key, sig, blind) {
   const system = "You are a careful continuity editor who builds a story bible for a fanfiction from chapters that are already written. You record only facts the text actually establishes.";
   const body = batch.map(c => `### ${c.title}\n${c.text}`).join("\n\n");
-  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bibleForPrompt(draft, blind) || "(empty)"}${sharedLine({ bible: draft })}\n\nCHAPTERS (already written, in order):\n\n${body}\n\nTASK: Propose bible entries based on these chapters. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated nicknames or alternate names, optional\n- "text": 1 to 4 concrete sentences; for an update, the full replacement text for that entry, keeping its existing facts\nRules: include only facts the chapters establish and never invent. Do not repeat facts already in the bible. Cover the important named characters (role, appearance, relationships, current status), key places, named weapons, established rules or abilities, and the main ongoing plot threads (type plot). ${WEAPON_RULE} Skip trivial one-scene extras. At most 15 items. If nothing qualifies, return [].`;
-  const txt = await aiText(model, key, system, user, 6000, sig);
-  return parseBibleJson(txt).slice(0, 15);
+  const user = `${f.premise ? "PREMISE:\n" + f.premise + "\n\n" : ""}CURRENT BIBLE:\n${bibleForPrompt(draft, blind) || "(empty)"}${sharedLine({ bible: draft })}\n\nCHAPTERS (already written, in order):\n\n${body}\n\nTASK: Propose bible entries based on these chapters. Return ONLY a JSON array, with no prose and no code fences. Each item has:\n- "action": "add" or "update"\n- "type": one of ${TYPES.join(", ")}\n- "name": for an update, exactly the existing entry's name\n- "aliases": comma-separated nicknames or alternate names, optional\n- "text": 1 to 4 concrete sentences; for an update, the full replacement text for that entry, keeping its existing facts\nRules: include only facts the chapters establish and never invent. Do not repeat facts already in the bible. Cover the important named characters (role, appearance, relationships, current status), key places, named weapons, established rules or abilities, and the main ongoing plot threads (type plot). ${WEAPON_RULE} Skip trivial one-scene extras. At most 15 items.${PRO_ASK}\n\nIf nothing qualifies, return [].`;
+  const txt = await aiText(model, key, system, user, 6000, sig), all = parseBibleJson(txt);
+  return all.filter(x => !isProX(x)).slice(0, 15).concat(all.filter(isProX));
 }
 // Point of view is set per chapter in Write, so drafted style notes must not carry it. The task says so; this drops any sentence where the model does it anyway.
 const POV_TALK = /\bpoints?[- ]of[- ]view\b|\bpovs?\b|\bviewpoints?\b|\b(?:first|second|third|1st|2nd|3rd)[- ]person\b|\bomniscien(?:t|ce)\b|\b(?:past|present)[- ]tense\b|\btense\s*:|\b(?:close|limited|deep) (?:third|narrat\w+|perspective)\b/i;
@@ -4418,7 +4515,10 @@ async function buildMemory(f, o) {
       for (const bi of queue) {
         if (sg.aborted) break;
         setStatus(`Reading for the Bible: ${ran + 1} of ${queue.length}`, "persist", stop);
-        try { applyDraft(draft, await bibleBatch(f, draft, batches[bi], model, key, sg, blind), blind); failed.delete(bi); }
+        try {
+          const got = await bibleBatch(f, draft, batches[bi], model, key, sg, blind); applyDraft(draft, got, blind); failed.delete(bi);
+          proItems({ bible: draft }, batches[bi].map(c => c.text).join("\n\n"), got).forEach(p => { const e = draft.find(y => y.id === p.id); if (e && !e.proS) e.proS = { v: p.val, q: p.quote }; });   // kept with the draft for the review
+        }
         catch (e) { if (e.name === "AbortError" || sg.aborted) break; failed.add(bi); err = err || e.message; }
         if (bi >= next) next = bi + 1;
         ran++; await snap(false);   // saved after every read, so closing the tab loses at most one
@@ -4428,7 +4528,7 @@ async function buildMemory(f, o) {
       await snap(complete);
       if (failed.size) report.push(`${failed.size} of ${batches.length} Bible reads failed (${err})`);
       const r = await runBibleReview(f, draft, base, complete, stopped);
-      report.push(r.kept ? "Bible draft saved for later (Bible tab)" : r.none ? "no new Bible entries" : `Bible: ${r.na} added, ${r.nu} updated`);
+      report.push(r.kept ? "Bible draft saved for later (Bible tab)" : r.none ? "no new Bible entries" : `Bible: ${r.na} added, ${r.nu} updated${r.np ? `, pronouns set for ${r.np}` : ""}`);
       if (r.left) report.push(`${r.left} read${r.left === 1 ? "" : "s"} left, so use Continue in the Bible tab`);
       if (r.skipped) report.push(`${r.skipped} with later versions left alone`);
       if (r.edited) report.push(`${r.edited} you edited since left alone`);
@@ -4471,22 +4571,25 @@ async function runBibleReview(f, draft, base, complete, early) {
     else { const c = cur.get(e.id); if (c && (e.text !== b.text || (e.aliases || "") !== b.aliases)) { if (c.vers && c.vers.length) skipped++; else if ((c.text || "") !== b.text || (c.aliases || "") !== b.aliases) edited++; else items.push({ id: e.id, action: "update", type: e.type, name: e.name, aliases: e.aliases || "", text: e.text, reason: "", old: c.text || "" }); } }
   });
   items.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || (a.action === "add" ? 0 : 1) - (b.action === "add" ? 0 : 1));
+  draft.forEach(e => { const c = cur.get(e.id); if (e.proS && (c ? proFree(c) : !base.has(e.id))) items.push(proItem(e.name, e.proS.v, e.proS.q, c && c.id)); });
   if (!items.length) { if (complete) await jobDrop(f); return { none: true, skipped, edited }; }
   setStatus(`${items.length} Bible suggestion${items.length === 1 ? "" : "s"} ready.${early ? " (stopped early)" : ""}`);
   const picked = await reviewBible(items);
   if (picked === null) return { kept: true };   // dismissed: the draft stays saved
-  let na = 0, nu = 0;
+  let na = 0, nu = 0, np = 0;
   picked.forEach(it => {
+    if (it.proI) return;
     const ex = (it.id && f.bible.find(e => e.id === it.id)) || findEntry(f.bible, it.name);
     // A "new" entry that has been added by hand meanwhile is extended, never replaced.
     if (ex) { ex.text = it.id === ex.id || !(ex.text || "").trim() ? it.text : ex.text.includes(it.text) ? ex.text : ex.text.trimEnd() + "\n" + it.text; ex.aliases = mergeAliases(ex.aliases, it.aliases); nu++; }
     else { f.bible.unshift({ id: uid(), name: it.name.trim(), type: it.type, aliases: (it.aliases || "").trim(), pin: false, cs: false, text: it.text }); na++; }
   });
+  picked.forEach(it => { if (it.proI && applyPro(f, it)) np++; });
   save(true);
   // Reads still to do keep the job alive. It carries on from the Bible as it is now.
   const j = complete ? null : jobCache.get(f.id), left = j && jobValid(f, j) ? jobLeft(j).size : 0;
   if (left) await jobSave(f, { ...j, draft: f.bible.map(e => ({ ...e })), blind: [], base: f.bible.map(e => [e.id, { text: e.text || "", aliases: e.aliases || "" }]), at: Date.now() }); else await jobDrop(f);
-  return { na, nu, skipped, edited, left };
+  return { na, nu, np, skipped, edited, left };
 }
 // Shown at the top of the Bible tab while an unfinished draft is saved.
 function drawJobBanner(f) {
@@ -4498,7 +4601,7 @@ function drawJobBanner(f) {
   $("bjRev").onclick = async () => {
     const r = await runBibleReview(f, j.draft.map(e => ({ ...e })), new Map(j.base), !left, false);
     const kept = r.edited ? ` ${r.edited} you edited since left alone.` : "";
-    if (r.na !== undefined) setStatus(`Bible: ${r.na} added, ${r.nu} updated.${kept}${r.left ? ` ${r.left} read${r.left === 1 ? "" : "s"} left.` : ""}`);
+    if (r.na !== undefined) setStatus(`Bible: ${r.na} added, ${r.nu} updated${r.np ? `, pronouns set for ${r.np}` : ""}.${kept}${r.left ? ` ${r.left} read${r.left === 1 ? "" : "s"} left.` : ""}`);
     else if (r.none) setStatus("Nothing to review yet." + kept);
     render();
   };
@@ -4550,7 +4653,8 @@ function updCtx() {
   const cxA = warns.length ? warns[0] : (x.povHere ? "POV at the end: " : "POV: ") + (x.pov || "not set") + " \u00b7 " + (n.length ? q(n.length, "Bible entry", "Bible entries") : "no Bible entries used");
   const nx = $("nxt"); if (nx) nx.hidden = $("ins").value.trim() === (c.next || "").trim() && insMode !== "min";
   el.closest(".cmd-top").classList.toggle("warned", warns.length > 0);
-  el.innerHTML = `<span class="cx1">${esc(cxA)}</span>${warns.length > 1 ? `<span class="cxn"> \u00b7 ${warns.length - 1} more</span>` : ""}`;
+  const cxB = !warns.length && cxA.split(" \u00b7 ");
+  el.innerHTML = cxB && cxB.length === 2 ? `<span class="cx1">${esc(cxB[0])}</span><span class="cxs"> \u00b7 </span><span class="cx1">${esc(cxB[1])}</span>` : `<span class="cx1">${esc(cxA)}</span>${warns.length > 1 ? `<span class="cxn"> \u00b7 ${warns.length - 1} more</span>` : ""}`;
   drawPovs(f, c);
   el.style.color = warns.length ? "var(--warn)" : "";
   el.style.cursor = "pointer"; el.setAttribute("role", "button"); el.title = "Tap to see what the model gets"; keyTap(el);
@@ -4879,6 +4983,7 @@ function waitOnline(signal, ms) {
   });
 }
 async function fetchOR(body, key, signal) {
+  body = fitClaude56(body);
   // Anthropic extended thinking rejects non-default temperature, so drop it when thinking is on.
   if (/^anthropic\//i.test(canonModel(body.model)) && body.reasoning && body.reasoning.effort !== "none" && "temperature" in body) {
     body = { ...body }; delete body.temperature;
@@ -5263,7 +5368,7 @@ function entCut(t, max) {
 }
 // Chunk size for summaries and Bible reads. These go to the chat model, which may have a small context window, so it no longer
 // grows with the writing context size. Keeping it fixed also keeps saved Bible drafts valid when the context size changes.
-const SUM_IN = 60000;
+const SUM_IN = 60000, SUM_MAX = 6000;   // SUM_MAX: reply limit for a chapter summary, with room for thinking
 let CH_WINDOW, BIBLE_CAP, SUM_CAP;
 const applyCaps = () => { [CH_WINDOW, BIBLE_CAP, SUM_CAP] = CTX_SIZES[S.settings.ctx] || CTX_SIZES.standard; };
 // What is sent of a long chapter: [the latest part, the start that doesn't fit].
@@ -5289,7 +5394,15 @@ const TITLES = new Set("mr mrs ms miss mx dr doctor prof professor sir dame lady
 /* What in a text means an entry. low = forms that match in any case: the name, its aliases, the name without "The", and plurals of anything that isn't a character.
    cap = a character's first name and surname on their own. In the story these need their capital ("Ren", not "a wren"; "Lie", not "told a lie"), but not in the author's own notes.
    A surname only counts while one character has it, except after a title ("Professor Ozpin"). */
-const straight = t => String(t || "").replace(/[\u2018\u2019]/g, "'"), PART_NO = new Set("an as at be by do go he if in is it me my no of oh ok on or so to up us we hi the and for but not all any his her she you".split(" "));
+// Japanese honorifics after a hyphen: "Ruby-chan", "Yang-nee-san". Only with the hyphen, so a character called Shi or Hime is left alone.
+const HON = "(?:san|chan|kun|sama|senpai|sempai|sensei|dono|tan|chin|shi|hime|kouhai|shishou|hakase|taichou|o?j(?:ou|ii|i)|o?n(?:ee|ii)|o?ba(?:a)?|(?:o?n(?:ee|ii)|o?jii?|o?baa?|ojou)(?:san|chan|sama))";
+const HON_END = new RegExp("(?:-" + HON + ")+$", "iu"), HON_AT = new RegExp("^(?:-" + HON + ")+(?![\\p{L}\\p{N}])", "iu"), stripHon = t => { t = straight(t).trim(); return t.replace(HON_END, "") || t; };
+const ABBR = "(?:Mr|Mrs|Ms|Mx|Dr|Prof|Gen|Col|Capt|Cmdr|Lt|Sgt|Adm)", ABBR_RX = new RegExp("(^|\\s)" + ABBR + "\\.\\s*", "gi"), SENT_RX = new RegExp("(?<=[.!?])(?<!(?:^|[^\\p{L}])" + ABBR + "\\.)\\s+", "u");   // "Ms. Goodwitch" is not the end of a sentence
+/* A name that is only the first half of a description isn't the character: "raven-haired", "ruby-red", "Neo-Vale". Everything else with a hyphen still counts:
+   "Ruby-chan", "Ruby-Weiss", "Ruby-shaped", and a line that is cut off ("Ruby-wait!"). */
+const HY_DESC = /^-(?:haired|eyed|skinned|feathered|winged|colou?red|tinted|hued|scented|black|white|red|blue|green|gold|golden|yellow|orange|pink|purple|violet|brown|gr[ea]y|silver|dark|bright|blond|blonde|kissed|lit|drenched|bleached|baked|dried|warmed|soaked|hot|handed|clad|welding|welder|light|pinching|searching|crushing|stirring|sucking|destroying|baring|numbing|shattering|wrenching|rending|defying|dealing|bound|crossed)(?![\p{L}\p{N}])/iu;
+const hyOk = (hay, i, x) => { const j = i + x.length; if (hay[j] !== "-") return true; const r = hay.slice(j, j + 40); return HON_AT.test(r) || !(HY_DESC.test(r) || (/^neo$/i.test(x) && /^-\p{Lu}\p{Ll}/u.test(r))); };
+const straight = t => String(t || "").replace(/[\u2018\u2019]/g, "'").replace(/[\u2010\u2011]/g, "-"), PART_NO = new Set("an as at be by do go he if in is it me my no of oh ok on or so to up us we hi the and for but not all any his her she you".split(" "));
 const nameParts = n => { const ws = straight(n).trim().split(/\s+/).filter(Boolean), k = ws.length; while (ws.length > 1 && TITLES.has(ws[0].toLowerCase().replace(/[.]$/, ""))) ws.shift(); const titled = ws.length < k; while (ws.length > 1 && /^(jr|sr|ii|iii|iv)[.]?$/i.test(ws[ws.length - 1])) ws.pop(); return { ws, titled }; };
 function plurals(t) {
   const m = t.match(/^(.*?)([\p{L}]+)$/u); if (!m || m[2].length < 3) return []; const h = m[1], w = m[2], o = [];
@@ -5300,16 +5413,17 @@ function plurals(t) {
 }
 const oldNames = e => e && e.type === "character" ? [...new Set([e.oname, ...(e.pv || []).map(v => v.oname)].filter(Boolean).map(x => x.trim()))] : [];
 function nameTerms(e, count, rel) {
-  const cs = !!e.cs, low = [], cap = [], add = t => { t = straight(t).trim(); if (!cs) t = t.toLowerCase(); if (t && !low.includes(t)) low.push(t); }, base = [e.name, ...oldNames(e), ...(e.aliases || "").split(",").filter(a => !REL.test(a.trim()) || (rel && rel.has(nkey(a))))].map(t => straight(t).trim()).filter(Boolean), capOnly = t => e.type === "character" && !cs && t !== e.name && /^\p{Lu}[\p{Ll}'’-]+$/u.test(t);
+  const cs = !!e.cs, low = [], cap = [], add = t => { t = straight(t).trim(); if (!cs) t = t.toLowerCase(); if (t && !low.includes(t)) low.push(t); }, base = [e.name, ...oldNames(e), ...(e.aliases || "").split(",").filter(a => !REL.test(a.trim()) || (rel && rel.has(nkey(a))))].map(t => straight(t).trim()).filter(Boolean), capOnly = t => e.type === "character" && !cs && (t !== e.name || !/\s/.test(t)) && /^\p{Lu}[\p{Ll}'’-]+$/u.test(t);   // a one-word name too: "Ruby", not "a ruby ring"
   base.forEach(t => { if (capOnly(t)) { [t, t.toUpperCase()].forEach(x => { if (!cap.includes(x)) cap.push(x); }); } else add(t); });
   const part = w => { if (w.length < 2 || STOP.has(w.toLowerCase()) || PART_NO.has(w.toLowerCase()) || low.includes(cs ? w : w.toLowerCase())) return; [w[0].toUpperCase() + w.slice(1), w.toUpperCase()].forEach(x => { if (!cap.includes(x)) cap.push(x); }); };
-  if (e.type === "character") { const { ws, titled } = nameParts(e.name); if (ws.length) { part(ws[0]); const l = ws[ws.length - 1]; if (ws.length > 1 && !(count && count.own && count.own.has(l.toLowerCase()) && !count.own.get(l.toLowerCase()).includes(e))) part(l);   /* a family name two characters share sends both: one too many is safer than missing the one in the scene */ } }
+  if (e.type === "character") { const { ws, titled } = nameParts(e.name); if (ws.length) { part(ws[0]); const l = ws.length > 2 && count && count.fam ? famPick(ws, count.fam) : ws[ws.length - 1]; if (ws.length > 1 && !(count && count.own && count.own.has(l.toLowerCase()) && !count.own.get(l.toLowerCase()).includes(e))) { if (/\s/.test(l)) { if (!cs) [l, l.toUpperCase()].forEach(x => { if (!cap.includes(x)) cap.push(x); }); } else part(l); }   /* a family name two characters share sends both: one too many is safer than missing the one in the scene */ } }
   else base.forEach(t => { const m = t.match(/^(?:the|an?)\s+(.+)$/i), u = m ? m[1] : t; if (m) { if (/\s/.test(u)) add(u); else part(u); } plurals(u).forEach(x => m && !/\s/.test(u) ? part(x) : add(x)); });
-  if (e.type === "character" && !cs) { const { ws } = nameParts(e.name), l = ws.length > 1 ? ws[ws.length - 1] : ""; if (l && cap.includes(l[0].toUpperCase() + l.slice(1)) && !/s$/i.test(l)) { const pl = l[0].toUpperCase() + l.slice(1) + (/(sh|ch|x|z)$/i.test(l) ? "es" : "s"); ["the " + pl, "The " + pl].forEach(x => cap.push(x)); } }   // the family: "the Todorokis", "the Schnees"
+  if (e.type === "character" && !cs) { const { ws } = nameParts(e.name), l = ws.length > 2 && count && count.fam ? famPick(ws, count.fam) : ws.length > 1 ? ws[ws.length - 1] : ""; if (l && cap.includes(l[0].toUpperCase() + l.slice(1)) && !/s$/i.test(l)) { const pl = l[0].toUpperCase() + l.slice(1) + (/(sh|ch|x|z)$/i.test(l) ? "es" : "s"); ["the " + pl, "The " + pl].forEach(x => cap.push(x)); } }   // the family: "the Todorokis", "the Schnees"
   // Spellings of the same name: "Bakugou" for Bakugo, "Shouto" for Shoto, "Jirō" for Jirou, "Ochako" for Ochaco. Only for characters, and only written with a capital.
   const rk = e.type === "character" && !cs ? [...new Set(cap.filter(x => !/\s/.test(x) && x[0] === x[0].toUpperCase() && x !== x.toUpperCase()).map(romaKey).filter(x => x.length > 2))] : [];
   return { low, cap, rk };
 }
+const famPick = (ws, isTail) => { for (let k = 1; k < ws.length - 1; k++) { const t = ws.slice(k).join(" "); if (isTail(t.toLowerCase())) return t; } return ws[ws.length - 1]; };
 const romaKey = w => String(w).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’']/g, "").replace(/ou|oo/g, "o").replace(/uu/g, "u").replace(/c(?!h)/g, "k");
 const mkHay = (raw, notes = "") => { raw = straight(raw); return { raw, low: raw.toLowerCase(), notes: straight(notes).toLowerCase() }; };
 // Returns (entry, hay) => is it in there. The name counts are taken once, so make one per job.
@@ -5319,15 +5433,22 @@ const relWord = a => nkey(a).replace(/^(?:the|my|your|our|her|his|their)\s+/, ""
 function relOk(f, e, pov) {
   const ok = new Set(), al = String(e.aliases || "").split(",").map(x => x.trim()).filter(Boolean);
   if (!pov || !pov.length) return ok;
-  al.forEach(a => { const m = a.match(/^(.+?)['’]s\s+(.+)$/); if (!m || !REL.test(m[2])) return; const who = findChar(f, m[1]); if (who && pov.includes(who)) al.filter(x => REL.test(x) && relWord(x) === nkey(m[2])).forEach(x => ok.add(nkey(x))); });
+  al.forEach(a => { const m = a.match(POSS_RX); if (!m || !REL.test(m[2])) return; const who = findChar(f, m[1]); if (who && pov.includes(who)) al.filter(x => REL.test(x) && relWord(x) === nkey(m[2])).forEach(x => ok.add(nkey(x))); });
   return ok;
 }
 function entMatcher(f, pov) {
   const count = new Map(), memo = new Map(); f.bible.forEach(e => { if (e.type === "character") new Set(nameParts(e.name).ws.map(w => w.toLowerCase())).forEach(w => count.set(w, (count.get(w) || 0) + 1)); });
-  count.own = aliasOwners(f);
+  count.own = aliasOwners(f); count.fam = famTails(f);
+  // Longer names of every entry, so "Rose" inside "Crescent Rose" or "Schnee" inside "Specialist Schnee" is not taken for someone else. Family words ("Ruby's sister") are left out.
+  const multi = f.bible.flatMap(o => [o.name, ...String(o.aliases || "").split(",")].map(n => straight(n).trim()).filter(n => /\s/.test(n) && !/['’]s?\s/.test(n) && !REL.test(n)).map(n => [o.cs ? n : n.toLowerCase(), o, !!o.cs]));
+  const spMemo = new WeakMap(), spans = (h, notes) => { let v = spMemo.get(h); if (!v) spMemo.set(h, v = {}); const k = notes ? "n" : "r"; if (!v[k]) { const out = [], low = notes ? h.notes : h.low; multi.forEach(([n, o, cs]) => { const hay = cs ? (notes ? "" : h.raw) : low; for (let i = hay.indexOf(n); i > -1; i = hay.indexOf(n, i + 1)) if (!wordCh(hay, i - 1, -1) && !wordCh(hay, i + n.length, 1)) out.push([i, i + n.length, o]); }); v[k] = out; } return v[k]; };
+  const free = (sp, e, i, n) => !sp.some(([a, b, o]) => o !== e && a <= i && i + n <= b);
+  const hasFree = (hay, x, sp, e) => { for (let i = hay.indexOf(x); i > -1; i = hay.indexOf(x, i + 1)) if (!wordCh(hay, i - 1, -1) && !wordCh(hay, i + x.length, 1) && free(sp, e, i, x.length) && titleOk(hay, i, e) && (hyOk(hay, i, x) || known(hay.slice(i + x.length + 1)))) return true; return false; };
+  const known = r => { const w = (r.match(/^[\p{L}\p{M}']+/u) || [""])[0].toLowerCase(); return /^\p{Lu}/u.test(r) && (count.has(w) || count.own.has(w)); };   // "Neo-Cinder": two characters
   const of = e => { const k = e.type + "|" + !!e.cs + "|" + e.name + "|" + (e.aliases || "") + "|" + oldNames(e).join(","); let t = memo.get(k); if (!t) memo.set(k, t = nameTerms(e, count, relOk(f, e, pov))); return t; };
-  const rks = h => h.rk || (h.rk = new Set((h.raw.match(/\p{Lu}[\p{L}\p{M}]+/gu) || []).filter(w => w !== w.toUpperCase()).map(romaKey)));
-  const m = (e, h) => { const t = of(e), cs = !!e.cs; return t.low.some(x => has(cs ? h.raw : h.low, x, cs)) || t.cap.some(x => isShout(x) ? shout(h.raw, x) : has(h.raw, x, true)) || (t.rk.length > 0 && t.rk.some(x => rks(h).has(x))) || (!cs && !!h.notes && t.cap.some(x => has(h.notes, x.toLowerCase()))); };
+  const rkMemo = new WeakMap(), rkp = h => { let v = rkMemo.get(h); if (!v) { v = new Map(); for (const q of h.raw.matchAll(/\p{Lu}[\p{L}\p{M}]+/gu)) { const w = q[0]; if (w === w.toUpperCase()) continue; const k = romaKey(w); if (!v.has(k)) v.set(k, []); if (hyOk(h.raw, q.index, w) || known(h.raw.slice(q.index + w.length + 1))) v.get(k).push([q.index, w.length]); } rkMemo.set(h, v); } return v; };
+  const rkHit = (h, rk, e) => { const v = rkp(h), sp = spans(h); return rk.some(k => (v.get(k) || []).some(([i, n]) => free(sp, e, i, n) && titleOk(h.raw, i, e))); };
+  const m = (e, h) => { const t = of(e), cs = !!e.cs; return t.low.some(x => cs && e.type === "character" && !CJK.test(x) ? hasFree(h.raw, x, [], e) : has(cs ? h.raw : h.low, x, cs)) || t.cap.some(x => isShout(x) ? shout(h.raw, x) : hasFree(h.raw, x, spans(h), e)) || (t.rk.length > 0 && rkHit(h, t.rk, e)) || (!cs && !!h.notes && t.cap.some(x => hasFree(h.notes, x.toLowerCase(), spans(h, true), e))); };
   // How often, for choosing what to send when not everything fits.
   m.count = (e, h) => { const t = of(e), cs = !!e.cs, n = (hay, x) => hay.split(x).length - 1; return Math.max(0, ...t.low.map(x => n(cs ? h.raw : h.low, x)), ...t.cap.map(x => n(h.raw, x))); };
   return m;
@@ -5338,7 +5459,7 @@ function shout(raw, x) {
   if (!raw.includes(x)) return false;
   const caps = w => !!w && w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase(), re = new RegExp("(^|[^\\p{L}\\p{N}])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "gu"); let m;
   while ((m = re.exec(raw))) {
-    const a = m.index + m[1].length, b = a + x.length, pre = raw.slice(Math.max(0, a - 40), a).split("\n").pop(), post = raw.slice(b, b + 40).split("\n")[0];
+    const a = m.index + m[1].length, b = a + x.length, pre = raw.slice(Math.max(0, a - 40), a).split("\n").pop(), post = raw.slice(b, b + 40).split("\n")[0].replace(HON_AT, "");
     if (!caps((pre.match(/(\p{L}+)[^\p{L}]*$/u) || [])[1]) && !caps((post.match(/^[^\p{L}]*(\p{L}+)/u) || [])[1])) return true;
   }
   return false;
@@ -5723,7 +5844,7 @@ async function run(c, mode, nOverride, regen) {
     applyCaps();
     system = "You are a careful story editor. Output only the summary, with no preamble."; parts = null;
     user = `Summarize this chapter in at most 5 short lines, focusing on plot events, character changes and open threads.\n\n${c.text}`;   // over SUM_IN it is read in parts below
-    maxTok = 2000; temp = 0.3;
+    maxTok = SUM_MAX; temp = 0.3;
   } else {
     { const gp = mode === "gen" ? povPara(c.text, keep.length) : c.text.length; ctx = buildContext(f, c, ins + (beat ? " " + beat.text : ""), false, false, [gp, gp]); } system = ctx.system; parts = [ctx.sysA, ctx.sysB];
     const src = keep, full = +($("len")?.value || S.settings.len) || 700, want = more ? Math.max(Math.min(200, full), full - (cutG.w || 0)) : full, idx = f.chapters.indexOf(c);
@@ -7336,9 +7457,9 @@ let secOpenId = null; const secFold = new Set();   // which folded parts of an o
 // "Blake" is Blake Belladonna and "Ms. Belladonna" too, as long as only one character fits.
 function findChar(f, name) {
   const cs = f.bible.filter(x => x.type === "character" && x.name), ex = findEntry(cs, name); if (ex) return ex;
-  const parts = t => nkey(t).split(/[^\p{L}\p{N}'’]+/u).filter(x => x.length > 1 && !STOP.has(x) && !["mr", "ms", "dr", "prof", "kun", "san", "chan", "sama", "senpai", "sensei", "dono", "tan", "chin"].includes(x)).map(romaKey);
+  const parts = t => nkey(stripHon(t).replace(ABBR_RX, "$1")).split(/[^\p{L}\p{N}'’]+/u).filter(x => x.length > 1 && !STOP.has(x) && !["mr", "ms", "dr", "prof", "kun", "san", "chan", "sama", "senpai", "sensei", "dono", "tan", "chin"].includes(x)).map(romaKey);
   const a = parts(name); if (!a.length) return null;
-  const hit = cs.filter(e => { const b = parts(e.name); return b.length && (a.every(x => b.includes(x)) || (b.length < a.length && b.every(x => a.includes(x)))); });
+  const hit = cs.filter(e => { const b = parts(e.name); return b.length && (a.every(x => b.includes(x)) || (b.length < a.length && b.every(x => a.includes(x)))) && titleFits(name, e); });
   return hit.length === 1 ? hit[0] : null;
 }
 const kEnt = (f, w) => (w.e && f.bible.find(x => x.id === w.e)) || findChar(f, w.name);
@@ -7486,10 +7607,12 @@ function secretsBlock(f, idx, inText, omni) {
     const bel = belAt(f, x, idx).filter(r => { const e = kEnt(f, r.w); return e ? chars.includes(e) : inText({ name: r.name, type: "character" }); });
     const rd = readerAt(f, x, idx), th = mkHay(t, t), about = (secOwner(x) && chars.includes(kEnt(f, x.own))) || chars.some(e => isIn(e, th));
     if (!about && !x.who.some(w => { const e = kEnt(f, w); return e ? chars.includes(e) : inText({ name: kName(f, w), type: "character" }); }) && !bel.length && !(rd && (rd.st === "learns" || (rd.here.length && rd.st !== "knows")))) { idle.push(t); return; }
-    const own = secOwner(x) ? kName(f, x.own) : "", told = new Set(by.knows.concat(by.learns).map(nkey)), not = chars.map(e => e.name).filter(n => !told.has(nkey(n)));
+    const own = secOwner(x) ? kName(f, x.own) : "", told = new Set(by.knows.concat(by.learns).map(nkey)), ownE = secOwner(x) ? kEnt(f, x.own) : null, vague0 = x.who.filter(w => !kEnt(f, w) && knowState(f, w, idx) !== "no").map(w => [kName(f, w), charsFor(f, kName(f, w)), w]).filter(([, es]) => es.length > 1),
+      ownIn = !!ownE && vague0.some(([, es]) => es.includes(ownE)), vague = vague0.map(([n, es]) => [n, es.filter(e => e !== ownE), es.includes(ownE)]).filter(([, es]) => es.length), maybe = new Set(vague.flatMap(([, es]) => es)), not = chars.filter(e => !maybe.has(e) && !(ownIn && e === ownE)).map(e => e.name).filter(n => !told.has(nkey(n)));
+    if (ownE && !told.has(nkey(ownE.name)) && !x.who.some(w => kEnt(f, w) === ownE) && vague0.some(([, es, w]) => es.includes(ownE) && knowState(f, w, idx) === "knows")) by.knows.unshift(ownE.name);
     const line = "- " + t + (/[.!?]$/.test(t) ? "" : ".") + (own ? ` This is ${own}'s secret.` : "") + (by.knows.length ? ` Knows: ${by.knows.join(", ")}.` : by.learns.length ? "" : secUnset(x) ? " The author has not noted who knows. Show no one knowing it, but do not write whoever it is about as unaware of it." : ` No character knows${own ? `, not even ${own}` : ""}.`)
       + (by.learns.length ? ` Finds out during this chapter: ${by.learns.join(", ")} (they do not know until the moment it happens in the text).` : "")
-      + (by.knows.length || by.learns.length ? " No one else knows" + (not.length ? ", including " + not.join(", ") : "") + "." : "") + bel.map(r => " " + belLine(r) + (by.learns.some(n => nkey(n) === nkey(r.name)) ? ` ${r.name} ${r.now.kind === "wrong" ? "keeps believing this" : r.now.kind === "none" ? "stays unsure" : "only suspects"} until the moment they find out the truth in this chapter.` : "")).join("");
+      + vague.map(([n, es, o]) => ` \u201c${n}\u201d could ${o ? "also " : ""}be ${es.map(e => e.name).join(" or ")}: the author has not said which, so don't show ${es.length > 1 ? "which of them knows" : "whether they know"}.`).join("") + (by.knows.length || by.learns.length ? " No one else knows" + (not.length ? ", including " + not.join(", ") : "") + "." : "") + bel.map(r => " " + belLine(r) + (by.learns.some(n => nkey(n) === nkey(r.name)) ? ` ${r.name} ${r.now.kind === "wrong" ? "keeps believing this" : r.now.kind === "none" ? "stays unsure" : "only suspects"} until the moment they find out the truth in this chapter.` : "")).join("");
     rows.push({ x, t, rd, bel, base: line, line: line + readerLine(rd), short: false });
   });
   // Too long: shorten clues, longest secret first, before leaving any secret out.
@@ -7558,6 +7681,7 @@ function drawSecretsNow(f) {
     q("[data-add]").onchange = async e => {
       const v = e.target.value; let n = v && v !== "__other__" ? f.bible.find(b => b.id === v).name : "";
       if (v === "__other__") { n = (await askText("Who knows?", "e.g. Professor Ozpin", "Add") || "").trim(); }
+      if (n && !findChar(f, n)) { const opts = charsFor(f, n); if (opts.length > 1) { const pick = await askChoice(`Which ${n}?`, `\u201c${n}\u201d could be more than one character. Pick who knows.`, opts.map(o => ({ id: o.id, label: o.name, cls: "g" })).concat([{ id: "", label: "Cancel", cls: "g" }])); n = pick ? f.bible.find(o => o.id === pick).name : ""; } }
       if (n && !findKnower(f, x, n)) x.who.push(mkKnower(f, n, ""));
       redo();
     };
