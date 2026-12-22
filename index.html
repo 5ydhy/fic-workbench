@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0FHFpLi7Q+3FEPpQy9gGTfIawGLZIGSfEM5xTYoJL94='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-P32s5Z7x7OlUosqtJB0LRcLzjpTFTLNPJRYKOj2bJYo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#faf9f5" id="metaTheme">
 <title>Fic Workbench</title>
@@ -392,21 +392,18 @@ const KEY = "ficWorkbench.v1";
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const DEFAULT_MODELS = [
-  "anthropic/claude-opus-5.5",
-  "anthropic/claude-opus-5.6",
-  "anthropic/claude-sonnet-5.5",
-  "anthropic/claude-sonnet-5.6",
-  "anthropic/claude-haiku-5.5",
-  "anthropic/claude-fable-5.2",
   "google/gemini-4-argon",
+  "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-opus-5.5",
   "google/gemini-helium",
+  "google/gemini-4-carbon",
   "moonshotai/kimi-k3.1-pro",
   "z-ai/glm-5.3",
-  "z-ai/glm-5.3-flash",
-  "deepseek/deepseek-v4.1-flash-1214"
+  "deepseek/deepseek-v4.1-flash-1214",
+  "anthropic/claude-haiku-5.5"
 ];
 const OR_CHAT = "anthropic/claude-haiku-5.5";
-const OR_MAIN = "anthropic/claude-sonnet-5.5";
+const OR_MAIN = "google/gemini-4-argon";
 const MODEL_CATALOG = DEFAULT_MODELS.map(id => ({ id, tier: /:free$/i.test(id) ? "Free" : "" }));
 const MODEL_WORDS = { glm: "GLM", gpt: "GPT", deepseek: "DeepSeek", mimo: "MiMo", kimi: "Kimi", claude: "Claude", gemini: "Gemini", qwen: "Qwen", grok: "Grok", llama: "Llama", mistral: "Mistral" };
 function prettyModel(id) {
@@ -420,7 +417,7 @@ const CHAT_MODELS = [
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-sonnet-5.5",
   "anthropic/claude-sonnet-5.6",
-  "google/gemini-4-hydrogen",
+  "google/gemini-helium",
   "deepseek/deepseek-v4.1-flash",
   "deepseek/deepseek-v3.2",
   "z-ai/glm-5.3-flash"
