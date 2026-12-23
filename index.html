@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-K4ce64/PLTqOZBoVrXrRYZ73/R6oVVX5jzrEtzgDaF4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tAku6Nt1y/s/XjkFLJA3q6FOsY7XxTPCUUvAF7RbOJc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -261,6 +261,7 @@ body.full-ed main.wr .prose{min-height:0;flex:1 1 auto;width:calc(100% + 32px);m
 .md pre code{background:none;padding:0;font-size:13px}
 .md hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 dialog.ask{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:16px;width:min(92vw,520px)}
+dialog.tfd{width:min(94vw,620px)}.tfl{max-height:56vh;max-height:56dvh;overflow:auto}.tfr{border-top:1px solid var(--line);padding:12px 0}.tfr .mute{overflow-wrap:anywhere}.tfr .diff-box{max-height:34vh}.tfd [data-rows][hidden]{display:none}
 dialog.ask::backdrop{background:rgba(0,0,0,.45)}
 dialog.ask h3{margin:0 0 10px;font-family:Georgia,'Iowan Old Style',serif;font-weight:500;font-size:19px}
 dialog.ask input{margin-bottom:12px}
@@ -537,7 +538,7 @@ const TYPES = ["character", "weapon", "lore", "rule", "place", "plot"];
 const WEAPON_RULE = 'Use type "weapon" for a named or distinctive weapon, and say in its first sentence whose it is, then what it looks like, its forms and how it is used, as far as these are known. An ordinary unnamed weapon needs no entry.';
 const THINK_OPTS = [["", "Thinking: Default"], ["off", "Thinking: Off"], ["low", "Thinking: Low"], ["medium", "Thinking: Medium"], ["high", "Thinking: High"]];
 
-const ICONS = {
+const ICONS = { xsend: "M12 16V4M7 9l5-5 5 5M4 20h16", xget: "M12 4v12M7 11l5 5 5-5M4 20h16",
   up: "M12 19V5M5 12l7-7 7 7", close: "M6 6l12 12M18 6L6 18",
   again: "M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5", refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5", undo: "M3 7v6h6M3.5 13a9 9 0 1 0 2.6-6.4L3 10", redo: "M21 7v6h-6M20.5 13a9 9 0 1 1-2.6-6.4L21 10",
   down: "M12 5v14M19 12l-7 7-7-7", expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
@@ -1063,6 +1064,7 @@ async function persistOnce(retry) {
         puts.forEach(([id, x]) => saved.set(id, x));
         sputs.forEach(([id, a]) => a.length ? snapSaved.set(id, a) : snapSaved.delete(id));
         dels.forEach(id => { saved.delete(id); snapSaved.delete(id); });
+        if (!coreSame || puts.length || xputs.length) tfSoon(puts.map(([id]) => id), sentFx);
         xputs.forEach(([id]) => fxSaved.add(id));
         xdels.forEach(id => fxSaved.delete(id));
         baseSig = sig; fxNow.forEach((v, id) => fxBase.set(id, v)); xdels.forEach(id => fxBase.delete(id));
@@ -1124,7 +1126,7 @@ async function syncFromDisk() {
 const resync = () => { if (ready && !conflict && !_st && !ctrl && !chatCtrl && !fixCtrl && !document.querySelector("dialog[open]")) syncFromDisk(); };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resync(); });
 addEventListener("pageshow", resync); addEventListener("focus", resync);
-if (bc) bc.onmessage = e => { if (e.data === "wipe") { wiped = true; ready = false; conflict = true; clearTimeout(_st); location.reload(); return; } if (ready && !conflict && e.data > rev && !_st && !ctrl && !chatCtrl && !fixCtrl) syncFromDisk(); };
+if (bc) bc.onmessage = e => { tfForeign = true; if (e.data === "wipe") { wiped = true; ready = false; conflict = true; clearTimeout(_st); location.reload(); return; } if (ready && !conflict && e.data > rev && !_st && !ctrl && !chatCtrl && !fixCtrl) syncFromDisk(); };
 function flush() { clearTimeout(_st); _st = null; if (ready) return persist(); }
 const totalAllWords = () => S.fics.reduce((n, f) => n + ficTotalWords(f), 0);
 // Without IndexedDB (Private Mode, blocked storage) work lives in localStorage only: it can vanish when the tab closes, and snapshots and undo are not kept. Say so once per session.
@@ -1149,12 +1151,14 @@ async function boot() {
     else if (S.fics.length) { try { await DB.set("state", S); localStorage.removeItem(KEY); } catch (e) { DB.db = null; } }
     await loadUndo(); await loadBk();
   }
+  await tfLoad();
   if (!DB.db) baseSums(S.fics);
   ready = true;
   setInterval(() => autoCheckpoint(CHECKPOINT_MS), 5 * 60e3);
   if (!fic() && S.fics.length) S.cur = S.fics[0].id;
   resetSessionBaseline();
   render();
+  setTimeout(() => { tfWrite(tfStamp({ base: true })); }, 0);
   if (RR) rescueFinish(RL, RR).catch(() => {});
   setTimeout(wipCheck, 300);
   if (DB.db && fb && S !== fb) adoptFallback(fb).catch(() => {});
@@ -1203,6 +1207,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 function stateJson() {
   const copy = JSON.parse(JSON.stringify(S)); copy.settings.key = ""; if (copy.settings.stash) copy.settings.stash.key = ""; delete copy.split; copy.settings.style = curPrompt().text;   // older versions of the app read only `style`
   if (S.settings.bkSnaps !== false) copy.snaps = Object.fromEntries(snaps);
+  tfWrite(tfStamp({ all: true })); copy.xfer = { made: new Date().toISOString(), fics: Object.fromEntries(S.fics.map(f => [f.id, tfOut(f)])) };   // versions, for "Add or update fics"
   return JSON.stringify(copy, null, 2);
 }
 const bkStamp = () => new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
@@ -1700,7 +1705,7 @@ function render() {
   const m = $("main");
   m.className = (tab === "write" || tab === "chat") && fic() ? "wr" : "";
   if (tab === "settings") return viewSettings(m);
-  if (!fic()) { m.innerHTML = `<div class="empty"><h2 style="font-size:26px">Start your first fic</h2><p>Keep your canon, chapters, and drafts in one place. Add an API key in Settings to generate.</p><div class="row" style="justify-content:center"><button class="b" id="ne">New fic</button><button class="g" id="imp0">Import a fic</button><button class="g" id="ks">Add API key</button></div></div>`; $("ne").onclick = newFic; $("imp0").onclick = () => importFlow(null); $("ks").onclick = () => { tab = "settings"; render(); }; return; }
+  if (!fic()) { m.innerHTML = `<div class="empty"><h2 style="font-size:26px">Start your first fic</h2><p>Keep your canon, chapters, and drafts in one place. Add an API key in Settings to generate.</p><div class="row" style="justify-content:center"><button class="b" id="ne">New fic</button><button class="g" id="imp0">Import a fic</button><button class="g" id="get0">Get from another device</button><button class="g" id="ks">Add API key</button></div></div>`; $("ne").onclick = newFic; $("imp0").onclick = () => importFlow(null); $("get0").onclick = getFic; $("ks").onclick = () => { tab = "settings"; render(); }; return; }
   ({ write: viewWrite, chat: viewChat, chapters: viewChapters, bible: viewBible })[tab](m);
   if (!hasFieldSizing) m.querySelectorAll("textarea").forEach(autoFit);
 }
@@ -2187,14 +2192,14 @@ function viewChapters(m) {
   const f = fic();
   autoDraft(f);
   const n0 = f.chapters.length;
-  m.innerHTML = `<div class="row bhead"><h2 class="grow">Chapters</h2><button class="g ib" id="chTools" type="button" aria-haspopup="dialog" aria-label="Chapter list tools" title="Import, find and replace">${svg("more")}</button><button class="b" id="addC">Add chapter</button></div>
+  m.innerHTML = `<div class="row bhead"><h2 class="grow">Chapters</h2><button class="g ib" id="chTools" type="button" aria-haspopup="dialog" aria-label="Chapter list tools" title="Import, find and replace, move to another device">${svg("more")}</button><button class="b" id="addC">Add chapter</button></div>
   <div class="seg" id="chSeg" style="margin-top:10px" role="group" aria-label="Show"><button type="button" data-v="chapters">Chapters<span class="sub">${n0}</span></button><button type="button" data-v="outline">Outline<span class="sub" id="olHint"></span></button></div>
   <div id="evBar" style="margin-top:12px"></div>
   <section data-cv="outline"><div id="olBox"></div></section>
-  <section data-cv="chapters"><input id="q" type="search" placeholder="Search chapters" aria-label="Search chapter titles, summaries and text" autocomplete="off" style="margin:0 0 10px"><div id="staleBar"></div><div id="sofBox"></div><div id="chs"></div><details class="sec" id="chTrashSec" data-k="chtrash" ${secOpen("chtrash")} hidden><summary>Recently deleted<span class="hint" id="chTrashN"></span></summary><div id="chTrash"></div></details></section>`;
+  <section data-cv="chapters"><input id="q" type="search" placeholder="Search chapters" aria-label="Search chapter titles, summaries and text" autocomplete="off" style="margin:0 0 10px"><div id="staleBar"></div><div id="sofBox"></div><div id="chs"></div><div id="xfer"></div><details class="sec" id="chTrashSec" data-k="chtrash" ${secOpen("chtrash")} hidden><summary>Recently deleted<span class="hint" id="chTrashN"></span></summary><div id="chTrash"></div></details></section>`;
   const showV = () => { m.querySelectorAll("[data-cv]").forEach(x => { x.hidden = x.dataset.cv !== chView; }); $("chSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === chView))); };
   $("chSeg").onclick = e => { const t = e.target.closest("button"); if (t) { chView = t.dataset.v; showV(); } }; showV();
-  drawTrash();
+  drawTrash(); drawXfer();
   drawOutline(f); drawEvBar(f);
   m.querySelectorAll("details.sec").forEach(d => { d.ontoggle = () => { if (d.open) secState.add(d.dataset.k); else secState.delete(d.dataset.k); }; });
   $("addC").onclick = () => {
@@ -2203,7 +2208,9 @@ function viewChapters(m) {
     f.chapters.push(c); f.ch = c.id; save(); tab = "write"; render();
   };
   $("chTools").onclick = () => {
-    const d = openSheet("Chapter list tools", `<button class="mrow" type="button" data-a="imp">${svg("insert")}<span>Import<small>Add chapters from files</small></span></button><button class="mrow" type="button" data-a="fr">${svg("search")}<span>Find &amp; replace<small>Across every chapter</small></span></button>`);
+    const d = openSheet("Chapter list tools", `<button class="mrow" type="button" data-a="imp">${svg("insert")}<span>Import<small>Add chapters from files</small></span></button><button class="mrow" type="button" data-a="fr">${svg("search")}<span>Find &amp; replace<small>Across every chapter</small></span></button><button class="mrow" type="button" data-a="send">${svg("xsend")}<span>Send to another device<small>The whole fic, as a file</small></span></button><button class="mrow" type="button" data-a="get">${svg("xget")}<span>Get from another device<small>Choose what to update, chapter by chapter</small></span></button>`);
+    d.querySelector('[data-a="send"]').onclick = () => { d.close(); sendFic(f); };
+    d.querySelector('[data-a="get"]').onclick = () => { d.close(); getFic(); };
     d.querySelector('[data-a="imp"]').onclick = () => { d.close(); importFlow(f); };
     d.querySelector('[data-a="fr"]').onclick = () => { d.close(); frOpt.scope = "fic"; if (chQ.trim()) frQ = chQ.trim(); findReplace(); };
   };
@@ -6912,14 +6919,14 @@ function viewSettings(m) {
   <details class="sec" data-k="backup" ${secOpen("backup")}><summary>Backup & export${backupStale() && hasWork() ? '<span class="hint" style="color:var(--warn)">backup due</span>' : ""}</summary>
   <label style="margin-top:0">Everything</label><div class="row" style="margin-top:4px"><button class="b" id="ex">Export JSON</button><button class="g" id="im">Import JSON</button><button class="g" id="exAll">Export all (MD)</button></div>
   ${fic() ? `<label>Only \u201c${esc(fic().title)}\u201d</label>` : ""}<div class="row" style="margin-top:4px" ${fic() ? "" : "hidden"}><button class="g" id="exFic">Export fic (JSON)</button>${typeof navigator.canShare === "function" ? `<button class="g" id="shFic">Share fic\u2026</button>` : ""}<button class="g" id="exMd">Markdown</button><button class="g" id="exEpub">EPUB</button></div>
-  <div class="mute">JSON backups include chapters, Bible, chat, and (if ticked below) version history. Your key is not included. Data lives in this browser, so export regularly. Import JSON takes a full backup or a single fic. A single fic is added beside your others, or updates the copy you already have.</div>
+  <div class="mute">JSON backups include chapters, Bible, chat, and (if ticked below) version history. Your key is not included. Data lives in this browser, so export regularly. Import JSON takes a full backup or a single fic. A single fic is added beside your others, or updates the copy you already have, chapter by chapter. To move just this fic, use \u201cSend to another device\u201d in Chapters.</div>
   <label style="display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--ink)"><input type="checkbox" id="bkSnaps" style="width:auto" ${s.bkSnaps !== false ? "checked" : ""}> Include version history in backups <span class="mute" id="bkSize"></span></label>
   <div class="mute" id="lastEx" style="margin-top:6px${backupStale() && hasWork() ? ";color:var(--warn)" : ""}">${s.lastExport ? "Last JSON backup: " + esc(new Date(s.lastExport).toLocaleDateString()) : "You have not made a JSON backup yet."}</div>
   <div class="row">${typeof navigator.canShare === "function" ? `<button class="g" id="exShare" type="button">Share backup\u2026</button>` : ""}${canAutoBk ? `<button class="g" id="bkSet" type="button">${bkHandle ? "Change auto-backup file\u2026" : "Auto-backup to a file\u2026"}</button>${bkHandle ? `<button class="g" id="bkOff" type="button">Turn off</button>` : ""}` : ""}</div>
   ${canAutoBk ? `<div class="mute" id="bkSt">${autoBkLabel()}</div>` : ""}
   <input type="file" id="fi" accept="application/json,.json,text/plain,.txt" hidden>
   </details>
-  <details class="sec" id="trashSec" data-k="trash" ${secOpen("trash")} hidden><summary>Recently deleted<span class="hint" id="trashN"></span></summary><div class="mute">Deleted fics and chapters are kept in this browser for ${TRASH_DAYS} days. They are not included in backups.</div><div id="trash"></div></details>
+  <details class="sec" id="trashSec" data-k="trash" ${secOpen("trash")} hidden><summary>Recently deleted<span class="hint" id="trashN"></span></summary><div class="mute">Deleted fics and chapters, and fics replaced by an import, are kept in this browser for ${TRASH_DAYS} days. They are not included in backups.</div><div id="trash"></div></details>
   <details class="sec danger" data-k="danger" ${secOpen("danger")}><summary>Danger zone</summary>
   <label for="delSel">Delete a single fic</label>
   <div class="row"><select id="delSel" class="grow" aria-label="Fic to delete" ${S.fics.length ? "" : "disabled"}>${S.fics.length ? S.fics.map(f => `<option value="${esc(f.id)}" ${f.id === S.cur ? "selected" : ""}>${esc(f.title)}</option>`).join("") : "<option>No fics yet</option>"}</select><button class="g d" id="delOne" ${S.fics.length ? "" : "disabled"}>Delete fic</button></div>
@@ -7010,27 +7017,7 @@ function viewSettings(m) {
     setStatus("Exported " + S.fics.length + " fic" + (S.fics.length === 1 ? "" : "s") + ".");
   };
   $("im").onclick = () => $("fi").click();
-  $("fi").onchange = async e => {
-    const file = e.target.files[0]; e.target.value = "";
-    if (!file) return;
-    try {
-      if (ctrl || chatCtrl || fixCtrl) return setStatus("Wait for the current AI job to finish, then import again.");
-      let raw = JSON.parse(await file.text()); const single = !!(raw && raw.fic && !raw.fics);
-      if (single) raw = { fics: [raw.fic], settings: {}, snaps: raw.snaps };
-      const [d, sm] = normalize(raw);
-      if (single) return await mergeFics(d, sm);
-      const how = await askChoice("Import backup", `This file has ${d.fics.length} fic${d.fics.length === 1 ? "" : "s"}. Replacing swaps out everything here, and your current data downloads as a backup first. Adding keeps your other fics and settings.`, [{ id: "no", label: "Cancel", cls: "g" }, { id: "all", label: "Replace everything", cls: "g d" }].concat(d.fics.length ? [{ id: "merge", label: "Add or update fics", cls: "b" }] : []));
-      if (how === "merge") return await mergeFics(d, sm);
-      if (how !== "all") return;
-      await dlState("fic-workbench-before-import-");
-      // Imported history replaces this tab's; snapSaved stays as disk had it so stale records get removed on save.
-      S = d; snaps = sm; snapPend.clear(); snapLoaded = new Set(); S.fics.forEach(f => f.chapters.forEach(c => snapLoaded.add(c.id))); snapBase = new Map(); HIST_STACK.clear(); cands = null; chatEdit = null;
-      S.fics.forEach(dirtyFx);
-      resetSessionBaseline();
-      render(); await save(true); if (saveErr || conflict) return;   // saveFailed has said so; it is on screen but not stored yet
-      setStatus("Imported and saved " + S.fics.length + " fic" + (S.fics.length === 1 ? "" : "s") + ".");
-    } catch (err) { setStatus("Import failed: " + err.message, "err"); }
-  };
+  $("fi").onchange = e => { const file = e.target.files[0]; e.target.value = ""; if (file) importFile(file); };
   $("delOne").onclick = () => { const f = S.fics.find(x => x.id === $("delSel").value); if (f) deleteFic(f); };
   drawTrash(); drawSpend();
   $("wipeData").onclick = async () => {
@@ -8760,28 +8747,28 @@ function findReplace(c0) {
 /* ---------- One fic: backup, restore, merge ---------- */
 const fileSafe = t => String(t).replace(/[<>:"/\\|?*]/g, "").trim() || "Fic";
 function ficJson(f) {
-  const out = { ficWorkbench: "fic", v: 1, exported: new Date().toISOString(), fic: f };
+  tfWrite(tfStamp({ all: true })); const out = { ficWorkbench: "fic", v: 1, exported: new Date().toISOString(), xfer: tfOut(f), fic: f };
   if (S.settings.bkSnaps !== false) { out.snaps = {}; f.chapters.forEach(c => { const a = snaps.get(c.id); if (a && a.length) out.snaps[c.id] = a; }); }
   return JSON.stringify(out, null, 2);
 }
-async function exportFic(f, share) {
-  try { await loadAllSnaps(); } catch (e) {}
+async function exportFic(f, share, quiet) {
+  try { await loadAllSnaps(); if (tfForeign) await tfLoad(); } catch (e) {}
   const name = fileSafe(f.title) + " " + bkStamp() + ".json", json = ficJson(f), file = new File([json], name, { type: "application/json" });
   if (share) for (const x of [file, new File([json], name.replace(/\.json$/, ".txt"), { type: "text/plain" })]) {
     let ok = false; try { ok = navigator.canShare({ files: [x] }); } catch (e) {}
     if (!ok) continue;
-    try { await navigator.share({ files: [x], title: f.title }); return setStatus("Fic shared."); }
+    try { await navigator.share({ files: [x], title: f.title }); if (!quiet) setStatus("Fic shared."); return "shared"; }
     catch (e) { if (e && e.name === "AbortError") return; break; }
   }
-  download(file, name); setStatus(`Saved \u201c${f.title}\u201d as a file. Check your downloads.`);
+  download(file, name); if (!quiet) setStatus(`Saved \u201c${f.title}\u201d as a file. Check your downloads.`); return "saved";
 }
-/* Recently deleted: "tr:<key>" = {at, fic, snaps} for a fic, or {at, ch, fid, ft, i, prev, chat, snaps} for one chapter, in IndexedDB, kept for TRASH_DAYS. It is not part of S, so it is not in backups. */
+/* Recently deleted: "tr:<key>" = {at, fic, snaps, why?: "import" when an update replaced it} for a fic, or {at, ch, fid, ft, i, prev, chat, snaps} for one chapter, in IndexedDB, kept for TRASH_DAYS. It is not part of S, so it is not in backups. */
 const TRASH_DAYS = 30;
-async function trashPut(f) {
+async function trashPut(f, why) {
   if (!DB.db) return null;
   await Promise.all(f.chapters.map(c => ensureSnaps(c.id)));
   const k = "tr:" + uid(), sn = {}; f.chapters.forEach(c => { const a = snaps.get(c.id); if (a && a.length) sn[c.id] = a; });
-  await DB.set(k, { at: Date.now(), fic: JSON.parse(JSON.stringify(f)), snaps: sn });
+  await DB.set(k, { at: Date.now(), fic: JSON.parse(JSON.stringify(f)), snaps: sn, ...(why ? { why } : {}) });
   return k;
 }
 const chatOfCh = (f, c) => f.chat.map((x, i) => [i, x]).filter(([, x]) => x.ch === c.id);
@@ -8822,6 +8809,7 @@ async function restoreFic(k) {
   if (x.ch) return restoreCh(k, x);
   await loadAllSnaps();
   const [d, sm] = normalize({ fics: [JSON.parse(JSON.stringify(x.fic))], settings: {}, snaps: x.snaps });
+  if (x.why === "import" && S.fics.some(f => f.id === d.fics[0].id)) d.fics[0].title = d.fics[0].title.slice(0, 100) + " (before import)";   // it goes beside the current one
   applyFics([{ fic: d.fics[0], act: "add" }], sm); await save(true);
   // Only drop the copy once the restored fic is really on disk.
   if (d.fics[0].chapters.every(c => saved.get(c.id) === c.text) && !conflict) await DB.del(k);
@@ -8859,7 +8847,7 @@ function trashBox(id, a, all) {
   sec.hidden = !a.length; $(id + "N").textContent = [q(nf, "fic"), q(nc, "chapter")].filter(Boolean).join(", ");
   const title = x => x.fic ? x.fic.title : x.ch.title;
   box.innerHTML = a.map(x => { const left = Math.max(1, Math.ceil(TRASH_DAYS - (Date.now() - x.at) / DAY)), chs = x.fic ? x.fic.chapters : [x.ch], n = chs.length, t = x.ch ? (x.ch.text || "").trim().replace(/\s+/g, " ").slice(0, 90) : "";
-    return `<div class="item" data-t="${esc(x.k)}"><b style="overflow-wrap:anywhere">${esc(title(x))}</b><div class="mute">${x.fic ? `${n} chapter${n === 1 ? "" : "s"}, ` : all ? `Chapter from \u201c${esc(x.ft)}\u201d \u00b7 ` : ""}${chs.reduce((m, c) => m + words(c.text || ""), 0).toLocaleString()} words \u00b7 deleted ${esc(new Date(x.at).toLocaleDateString())} \u00b7 ${left} day${left === 1 ? "" : "s"} left</div>${t ? `<div class="mute" style="overflow-wrap:anywhere;margin-top:4px">\u201c${esc(t)}\u2026\u201d</div>` : ""}<div class="row" style="margin:8px 0 0"><button class="b" type="button" data-r>Restore</button><button class="g d" type="button" data-x style="margin-left:auto">Delete for good</button></div></div>`; }).join("");
+    return `<div class="item" data-t="${esc(x.k)}"><b style="overflow-wrap:anywhere">${esc(title(x))}</b><div class="mute">${x.fic ? `${n} chapter${n === 1 ? "" : "s"}, ` : all ? `Chapter from \u201c${esc(x.ft)}\u201d \u00b7 ` : ""}${chs.reduce((m, c) => m + words(c.text || ""), 0).toLocaleString()} words \u00b7 ${x.why === "import" ? "replaced by an import" : "deleted"} ${esc(new Date(x.at).toLocaleDateString())} \u00b7 ${left} day${left === 1 ? "" : "s"} left</div>${t ? `<div class="mute" style="overflow-wrap:anywhere;margin-top:4px">\u201c${esc(t)}\u2026\u201d</div>` : ""}<div class="row" style="margin:8px 0 0"><button class="b" type="button" data-r>${x.why === "import" && S.fics.some(f => f.id === x.fic.id) ? "Restore as a copy" : "Restore"}</button><button class="g d" type="button" data-x style="margin-left:auto">Delete for good</button></div></div>`; }).join("");
   box.querySelectorAll("[data-t]").forEach(d => {
     const x = a.find(y => y.k === d.dataset.t);
     d.querySelector("[data-r]").onclick = e => { e.currentTarget.disabled = true; restoreFic(x.k).catch(err => { setStatus("Could not restore it: " + err.message, "err"); }).finally(drawTrash); };
@@ -8884,53 +8872,290 @@ function remapFic(f, sm) {
   (f.outline || []).forEach(o => { o.ch = id(o.ch); if (o.dch) o.dch = id(o.dch); });
   return f;
 }
-function mergeDialog(fics) {
+/* ---------- Moving fics between devices ----------
+   Each chapter, a fic's notes (title, premise, style, Bible, secrets, outline, bonds, sources), its chat and its chapter order are "units".
+   A unit's record says when it last changed and which version it is, so two copies can be told apart: newer here, newer there, or changed in both places.
+   Records live in IndexedDB as "tf:<chapter id>" and "tf:n:|m:|o:<fic id>", outside S. An edit time inside S would make every keystroke in two tabs a conflict.
+   rec = {f: fic id, th: hash of the chapter text, mh: hash of the rest, at: last edit (0 = not known), vv: {device: counter}, x?: when it was deleted, sent?, got?}
+   vv is a version vector: copy A contains everything in copy B when every counter in B is matched or passed in A. When neither contains the other, both were edited. */
+let tfm = new Map(), tfOk = false, tfDev = "", tfForeign = false, _tfT = null, tfLast = 0;
+const tfTexts = new Set(), tfChats = new Set(), _tfH = new Map();
+const tfHash = (k, t) => { const h = _tfH.get(k); if (h && h[0] === t) return h[1]; const x = hashStr(t); _tfH.set(k, [t, x]); return x; };
+// Same content, same string: keys sorted, empty values left out, and links the app fills in by itself (e, ev, fev) ignored.
+const TF_AUTO = ["e", "ev", "fev"];
+const tfCanon = v => Array.isArray(v) ? v.map(tfCanon) : v && typeof v === "object"
+  ? Object.fromEntries(Object.keys(v).sort().filter(k => !TF_AUTO.includes(k)).map(k => [k, tfCanon(v[k])]).filter(([, x]) => x && (typeof x !== "object" || Object.keys(x).length))) : typeof v === "string" ? v.trim() : v;
+const TF_CH_SKIP = ["id", "text", "ins", "lastChatAt", "lastChatText", "rejected", "sumSig", "stSig", "stm"];
+const tfChMeta = c => { const o = { ...c }; TF_CH_SKIP.forEach(k => delete o[k]); if (o.status === "idea" && c.text.trim()) o.status = "drafting"; return hashStr(JSON.stringify(tfCanon(o))); };
+const tfNotes = f => { const { id, ch, chapters, chat, sources, ...o } = f; return hashStr(JSON.stringify(tfCanon({ ...o, sources: (sources || []).map(s => ({ ...s, text: hashStr(s.text || "") })) }))); };
+const tfChat = f => hashStr(JSON.stringify(f.chat.map(x => tfCanon(x.toJSON ? x.toJSON() : x))));
+const tfOrder = f => hashStr(f.chapters.map(c => c.id).join());
+// [short key in a file, key on this device, chapter or null]
+const tfUnits = f => [["n", "n:" + f.id, null], ["m", "m:" + f.id, null], ["o", "o:" + f.id, null], ...f.chapters.map(c => [c.id, c.id, c])];
+const tfSig = (f, u, c) => c ? [hashStr(c.text), tfChMeta(c)] : ["", u === "n" ? tfNotes(f) : u === "m" ? tfChat(f) : tfOrder(f)];
+const tfKey0 = s => "h" + s.join("_");   // a version nobody has edited since times are kept: the same content gets the same name on every device
+const tfTick = () => (tfLast = Math.max(Date.now(), tfLast + 1));
+const tfHas = (a, b) => Object.keys(b).every(k => (a[k] || 0) >= b[k]);
+const tfJoin = (a, b) => { const o = { ...a }; Object.keys(b).forEach(k => { o[k] = Math.max(o[k] || 0, b[k]); }); return o; };
+const tfBump = vv => ({ ...vv, [tfDev]: tfTick() });
+async function tfLoad() {
+  if (!DB.db) { tfDev = tfDev || uid(); tfOk = true; return; }
+  try {
+    const all = await DB.prefix("tf:"); let dev = await DB.get("tfDev");
+    if (!dev) { dev = uid(); await DB.set("tfDev", dev); }
+    tfDev = dev; tfm = all; tfForeign = false; tfOk = true;
+    all.forEach(r => { tfLast = Math.max(tfLast, (r.vv && r.vv[dev]) || 0); });
+  } catch (e) { tfOk = false; }
+}
+async function tfWrite(keys) {
+  if (!DB.db || !tfOk || wiped || !keys.length) return;
+  try { await DB.putMany(keys.map(k => ["tf:" + k, tfm.get(k) || null])); } catch (e) {}   // only times: the next full check puts them right
+}
+// Notice what changed since the records were made. all: read every chapter and chat again, not only the ones this tab just saved. base: first run, nothing here counts as an edit.
+function tfStamp({ all = false, base = false } = {}) {
+  const out = [], live = new Set(); if (!tfOk) return out;
+  S.fics.forEach(f => tfUnits(f).forEach(([u, k, c]) => {
+    live.add(k); const r = tfm.get(k);
+    const th = !c ? "" : !r || all || tfTexts.has(k) ? tfHash(k, c.text) : r.th;
+    const mh = u === "m" && r && !all && !tfChats.has(f.id) ? r.mh : tfSigM(f, u, c);
+    if (r && r.th === th && r.mh === mh && !r.x) return;
+    const n = { ...(r || {}), f: f.id, th, mh }; delete n.x;
+    if (!r) { n.at = base ? 0 : Date.now(); n.vv = base ? { [tfKey0([th, mh])]: 1 } : tfBump({}); }
+    else if (r.th !== th || r.mh !== mh) { n.at = Date.now(); n.vv = tfBump(r.vv); }
+    tfm.set(k, n); out.push(k);
+  }));
+  // A deleted chapter's record stays for half a year, so a file from another device doesn't quietly bring it back.
+  tfm.forEach((r, k) => { if (live.has(k)) return; if (!r.x) { tfm.set(k, { ...r, x: Date.now() }); out.push(k); } else if (Date.now() - r.x > 180 * DAY) { tfm.delete(k); _tfH.delete(k); out.push(k); } });
+  tfTexts.clear(); tfChats.clear(); return out;
+}
+const tfSigM = (f, u, c) => c ? tfChMeta(c) : u === "n" ? tfNotes(f) : u === "m" ? tfChat(f) : tfOrder(f);
+async function tfRun() { clearTimeout(_tfT); _tfT = null; if (!ready || conflict || wiped) return; if (tfForeign || !tfOk) await tfLoad(); await tfWrite(tfStamp()); }
+function tfSoon(texts, chats) { texts.forEach(k => tfTexts.add(k)); chats.forEach(k => tfChats.add(k)); if (!_tfT) _tfT = setTimeout(() => tfRun().catch(() => {}), 800); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && _tfT) tfRun().catch(() => {}); });
+// Before anything is sent or compared: the newest records, checked against everything in the app.
+async function tfFresh() { clearTimeout(_tfT); _tfT = null; if (tfOk) await tfWrite(tfStamp()); await tfLoad(); await tfWrite(tfStamp({ all: true })); }
+// What goes into a file next to a fic. Call tfStamp({all: true}) first.
+function tfOut(f) {
+  const o = { u: {}, gone: {} };
+  tfUnits(f).forEach(([u, k]) => { const r = tfm.get(k); if (r) o.u[u] = { at: r.at, vv: r.vv }; });
+  tfm.forEach((r, k) => { if (r.x && r.f === f.id && !/^[nmo]:/.test(k)) o.gone[k] = { at: r.x, vv: r.vv }; });
+  return o;
+}
+// The same, read back from a file that may be old, edited or damaged.
+function tfIn(x, made) {
+  const rec = v => {
+    if (!v || typeof v !== "object" || !v.vv || typeof v.vv !== "object") return null;
+    const vv = Object.fromEntries(Object.entries(v.vv).filter(([k, n]) => k.length < 80 && Number.isFinite(n) && n > 0).slice(0, 60));
+    return Object.keys(vv).length ? { at: Math.min(Math.max(0, +v.at || 0), made || Date.now(), Date.now()), vv } : null;
+  };
+  const m = o => new Map(Object.entries(o && typeof o === "object" ? o : {}).map(([k, v]) => [k, rec(v)]).filter(([, v]) => v));
+  return { u: m(x && x.u), gone: m(x && x.gone), made: made || 0 };
+}
+const tfWhen = t => { if (!t) return ""; const d = new Date(t), h = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), day = x => new Date(x).toDateString();
+  return day(t) === day(Date.now()) ? "today, " + h : day(t) === day(Date.now() - DAY) ? "yesterday, " + h : d.toLocaleDateString([], { day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }) + ", " + h; };
+/* Which of two differing versions is newer. Returns [state, side]:
+   file / mine = that side contains the other one's edits; both = edited in both places; date = no shared history, going by the edit times; none = nothing to go by. */
+function tfCompare(me, fl, made) {
+  const a = tfHas(me.vv, fl.vv), b = tfHas(fl.vv, me.vv);
+  if (a && !b) return ["mine", "mine"];
+  if (b && !a) return ["file", "file"];
+  const side = me.at && fl.at ? (me.at >= fl.at ? "mine" : "file") : me.at ? (made && me.at < made ? "file" : "mine") : "file";
+  if (Object.keys(me.vv).some(k => fl.vv[k])) return ["both", side];
+  return [me.at || fl.at ? "date" : "none", side];
+}
+// Everything that differs between fic me on this device and fic nf from a file.
+function tfDiff(me, nf, X) {
+  const mine = new Map(me.chapters.map(c => [c.id, c])), theirs = new Map(nf.chapters.map(c => [c.id, c])), rows = [];
+  const add = (u, k, c, d, name) => {
+    const s0 = c ? tfSig(me, u, c) : tfSig(me, u), s1 = d ? tfSig(nf, u, d) : tfSig(nf, u); if (s0.join() === s1.join()) return;
+    const r = tfm.get(k) || { at: 0, vv: { [tfKey0(s0)]: 1 } }, x = X.u.get(u) || { at: 0, vv: { [tfKey0(s1)]: 1 } };
+    const [st, pick] = tfCompare(r, x, X.made); rows.push({ u, k, st, pick, best: pick, name, a: c || null, b: d || null, ma: r.at, mb: x.at, textSame: !!c && c.text === d.text });
+  };
+  add("n", "n:" + me.id, null, null, "Bible and story notes");
+  nf.chapters.forEach(d => {
+    const c = mine.get(d.id); if (c) return add(d.id, d.id, c, d, c.title);
+    const r = tfm.get(d.id), x = X.u.get(d.id) || { at: 0, vv: { [tfKey0(tfSig(nf, d.id, d))]: 1 } }, gone = !!(r && r.x), old = gone && tfHas(r.vv, x.vv);
+    rows.push({ u: d.id, k: d.id, st: gone ? "gone" : "new", pick: old ? "mine" : "file", best: old ? "mine" : "file", name: d.title, a: null, b: d, ma: 0, mb: x.at });
+  });
+  me.chapters.forEach(c => { const g = X.gone.get(c.id), r = tfm.get(c.id); if (!theirs.has(c.id) && g && r) rows.push({ u: c.id, k: c.id, st: "del", pick: "mine", best: "mine", name: c.title, a: c, b: null, ma: r.at, mb: g.at, edited: !tfHas(g.vv, r.vv) }); });
+  const co = (f, o) => f.chapters.filter(c => o.has(c.id)).map(c => c.id).join();
+  if (co(me, theirs) !== co(nf, mine)) add("o", "o:" + me.id, null, null, "Chapter order");
+  add("m", "m:" + me.id, null, null, "Chat");
+  return rows;
+}
+const tfPlain = f => [f.title, f.premise && "Premise: " + f.premise, f.style && "Style: " + f.style, ...f.bible.map(e => `${e.name}: ${e.text}${(e.vers || []).map(v => "\n" + v.text).join("")}`), ...(f.secrets || []).map(x => "Secret: " + x.text), ...(f.outline || []).map(x => `${x.done ? "Done" : "Planned"}: ${x.text}`), ...(f.sources || []).map(x => "Source: " + x.title)].filter(Boolean).join("\n\n");
+const TF_TAG = { both: "Edited in both places", new: "Only in the file", gone: "You deleted this here", del: "Deleted on the other device", date: "", none: "Edit dates unknown" };
+function tfRowHtml(r, me, nf, i, j) {
+  const cnt = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`, wc = c => cnt(chWords(c), "word");
+  const note = f => [cnt(f.bible.length, "Bible entry").replace(/entrys$/, "entries"), f.secrets && cnt(f.secrets.length, "secret"), f.outline && cnt(f.outline.length, "outline item")].filter(Boolean).join(", ");
+  const info = (f, c) => c ? wc(c) : r.u === "n" ? note(f) : r.u === "m" ? cnt(f.chat.length, "message") : "";
+  const line = (lab, what, at) => `<div class="mute">${lab}: ${[what, at ? "edited " + esc(tfWhen(at)) : "edit date unknown"].filter(Boolean).join(" \u00b7 ")}</div>`;
+  const flag = r.st === "both" || r.st === "none" || r.st === "gone" || r.st === "del", t = TF_TAG[r.st];
+  const lab = r.st === "new" || r.st === "gone" ? ["Leave out", "Add it"] : r.st === "del" ? ["Keep it", "Remove it"] : ["This device", "From the file"];
+  return `<div class="tfr" data-r="${j}"><div class="row" style="margin:0"><b class="grow" style="overflow-wrap:anywhere">${esc(r.name)}</b>${t ? `<span class="tag${flag ? " warnt" : ""}">${t}</span>` : ""}</div>
+    ${r.a || !(r.st === "new" || r.st === "gone") ? line("This device", info(me, r.a), r.ma) : ""}${r.st === "del" ? `<div class="mute">Deleted there ${esc(tfWhen(r.mb))}${r.edited ? ". You\u2019ve edited it here since you last shared it" : ""}.</div>` : line("In the file", info(nf, r.b), r.mb)}
+    ${r.textSame ? `<div class="mute">The story text is the same. The title, summary, plan or other details differ.</div>` : ""}
+    <div class="seg" role="group" aria-label="Which version of ${esc(r.name)} to keep" style="margin-top:6px">${["mine", "file"].map((v, n) => `<button type="button" data-p="${v}" aria-pressed="${r.pick === v}">${lab[n]}</button>`).join("")}</div>
+    ${(r.a && r.b && !r.textSame) || r.u === "n" ? `<details class="more" style="margin:4px 0 0"><summary>Compare</summary><div class="mute" style="margin:0 0 6px"><span style="border-bottom:1.5px solid var(--ok)">Green</span> is only in the file. <span style="color:var(--warn)">Red</span> is only on this device.</div><div class="diff-box" tabindex="0" role="group" aria-label="Differences"></div></details>` : ""}</div>`;
+}
+// xs: Map(fic id -> what tfIn read). Resolves to [{fic, act: add|copy|merge, rows, me}], or null.
+function mergeDialog(fics, xs) {
   return new Promise(res => {
-    const d = document.createElement("dialog"); d.className = "ask"; let out = null;
-    const sz = f => `${f.chapters.length} chapter${f.chapters.length === 1 ? "" : "s"}, ${ficTotalWords(f).toLocaleString()} words`;
-    d.innerHTML = `<h3>Import ${fics.length === 1 ? "fic" : "fics"}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">Your other fics, settings, prompts and library stay as they are.</p><div style="max-height:52vh;overflow:auto">${fics.map((f, i) => {
-      const me = S.fics.find(x => x.id === f.id), longer = me && ficTotalWords(me) > ficTotalWords(f);
-      return `<div class="item" style="margin:8px 0"><b>${esc(f.title)}</b><div class="mute">In the file: ${sz(f)}</div>${me ? `<div class="mute">On this device: ${sz(me)}</div>${longer ? `<div class="mute" style="color:var(--warn)">The version on this device is longer. Check that the file is the one you want.</div>` : ""}` : ""}<select data-i="${i}" aria-label="What to do with ${esc(f.title)}" style="margin-top:8px">${me ? `<option value="update">Update the one on this device</option><option value="copy">Add as a separate copy</option>` : `<option value="add">Add it</option>`}<option value="skip">Skip</option></select></div>`;
-    }).join("")}</div>${fics.some(f => S.fics.some(x => x.id === f.id)) ? `<p class="mute" style="margin:8px 0 0;font-size:13px">Updating saves your current chapters to Version history first. Chapters that exist only on this device are kept at the end.</p>` : ""}<div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Cancel</button><button class="b" type="button" data-v="ok">Import</button></div>`;
+    const d = document.createElement("dialog"); d.className = "ask tfd"; let out = null;
+    const sz = f => `${f.chapters.length} chapter${f.chapters.length === 1 ? "" : "s"}, ${ficTotalWords(f).toLocaleString()} words`, one = fics.length === 1;
+    const items = fics.map(f => { const me = S.fics.find(x => x.id === f.id); return { fic: f, me, rows: me ? tfDiff(me, f, xs.get(f.id)) : [], act: me ? "merge" : "add" }; });
+    const anyMe = items.some(x => x.rows.length);
+    d.innerHTML = `<h3>${one && items[0].me ? `Update \u201c${esc(fics[0].title)}\u201d` : `Import ${one ? "fic" : "fics"}`}</h3><p class="mute" style="margin:0 0 8px;font-size:14px">${anyMe ? "Only what differs is listed, with the newer version already picked. " : ""}Your other fics, settings, prompts and library stay as they are.</p><div class="tfl">${items.map((x, i) => {
+      const { fic: f, me, rows } = x, nb = rows.filter(r => r.st === "both").length, ex = me ? me.chapters.filter(c => !f.chapters.some(y => y.id === c.id) && !rows.some(r => r.u === c.id)).length : 0;
+      const sum = !me ? "In the file: " + sz(f) : !rows.length ? "This device already has everything in the file." : `${rows.length} difference${rows.length === 1 ? "" : "s"}${nb ? `, <span style="color:var(--warn)">${nb} edited in both places</span>` : ""}.`;
+      return `<div class="item" data-i="${i}" style="margin:8px 0"><b style="overflow-wrap:anywhere">${esc(f.title)}</b><div class="mute">${sum}${ex ? ` ${ex} chapter${ex === 1 ? " is" : "s are"} only on this device and will stay.` : ""}</div>
+      <select aria-label="What to do with ${esc(f.title)}" style="margin-top:8px">${me ? `<option value="merge">${rows.length ? "Update the one on this device" : "Leave it as it is"}</option><option value="copy">Add as a separate copy</option>` : `<option value="add">Add it</option>`}${me && !rows.length ? "" : `<option value="skip">Skip</option>`}</select>
+      ${rows.length ? `<details class="more" data-rows ${one || nb ? "open" : ""}><summary>What differs</summary>${rows.length > 1 ? `<div class="row" style="margin:4px 0 8px"><button class="g" type="button" data-all="best">Newer of each</button><button class="g" type="button" data-all="file">All from the file</button><button class="g" type="button" data-all="mine">Keep all mine</button></div>` : ""}${rows.map((r, j) => tfRowHtml(r, me, f, i, j)).join("")}</details>` : ""}</div>`;
+    }).join("")}</div>${anyMe ? `<p class="mute" style="margin:8px 0 0;font-size:13px">${DB.db ? `Your current copy goes to Recently deleted for ${TRASH_DAYS} days first, with its Bible and chat.` : "Your current copy downloads as a file first."}</p>` : ""}<div class="row" style="justify-content:flex-end;margin:12px 0 0"><button class="g" type="button" data-v="no">Cancel</button><button class="b" type="button" data-v="ok">${one && items[0].me && !items[0].rows.length ? "Done" : one && items[0].me ? "Update" : "Import"}</button></div>`;
     document.body.appendChild(d);
-    d.querySelectorAll("button[data-v]").forEach(b => { b.onclick = () => { if (b.dataset.v === "ok") out = fics.map((fic, i) => ({ fic, act: d.querySelector(`[data-i="${i}"]`).value })).filter(x => x.act !== "skip"); d.close(); }; });
+    d.querySelectorAll("[data-i]").forEach(el => {
+      const x = items[+el.dataset.i], sel = el.querySelector("select"), det = el.querySelector("[data-rows]");
+      sel.onchange = () => { x.act = sel.value; if (det) det.hidden = x.act !== "merge"; };
+      const paint = () => el.querySelectorAll("[data-r]").forEach(y => y.querySelectorAll("[data-p]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.p === x.rows[+y.dataset.r].pick))));
+      el.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => { x.rows[+b.closest("[data-r]").dataset.r].pick = b.dataset.p; paint(); }; });
+      // "All from the file" is not a yes to removing chapters: that takes a tap on the chapter itself.
+      el.querySelectorAll("[data-all]").forEach(b => { b.onclick = () => { x.rows.forEach(r => { r.pick = b.dataset.all === "best" || r.st === "del" ? r.best : b.dataset.all; }); paint(); }; });
+      el.querySelectorAll("[data-r] details").forEach(y => { y.ontoggle = () => { const box = y.querySelector(".diff-box"), r = x.rows[+y.closest("[data-r]").dataset.r]; if (y.open && !box.innerHTML) box.innerHTML = r.a ? diffHtml(r.a.text, r.b.text) : diffHtml(tfPlain(x.me), tfPlain(x.fic)); }; });
+    });
+    d.querySelectorAll("button[data-v]").forEach(b => { b.onclick = () => { if (b.dataset.v === "ok") out = items.filter(x => x.act !== "skip"); d.close(); }; });
     d.addEventListener("close", () => { d.remove(); res(out); });
     openDlg(d);
   });
 }
+// Build the fic that results from the picks. Neither input is changed; chat messages and records are shared or copied as noted.
+function tfMerge(me, nf, rows) {
+  const pick = new Map(rows.map(r => [r.u, r.pick])), cl = x => JSON.parse(JSON.stringify(x)), notesF = pick.get("n") === "file", chatF = pick.get("m") === "file";
+  const mine = new Map(me.chapters.map(c => [c.id, c])), theirs = new Map(nf.chapters.map(c => [c.id, c]));
+  const { chapters: _c, chat: _h, ...notes } = notesF ? nf : me, f = { ...cl(notes), id: me.id };
+  const get = id => { const a = mine.get(id), b = theirs.get(id), p = pick.get(id); if (a && b) return p === "file" ? cl(b) : cl(a); if (a) return p === "file" ? null : cl(a); return p === "file" ? cl(b) : null; };
+  // Follow the picked order. Chapters it doesn't have go after the one they follow in the other copy.
+  const [base, other] = (pick.get("o") || "mine") === "file" ? [nf, me] : [me, nf], ids = base.chapters.map(c => c.id);
+  other.chapters.forEach((c, i) => { if (ids.includes(c.id)) return; const prev = other.chapters.slice(0, i).reverse().find(y => ids.includes(y.id)); ids.splice(prev ? ids.indexOf(prev.id) + 1 : 0, 0, c.id); });
+  f.chapters = ids.map(get).filter(Boolean);
+  const have = new Set(f.chapters.map(c => c.id)), src = chatF ? nf : me, alt = chatF ? me : nf, theirOwn = new Set(src.chapters.map(c => c.id));
+  f.chat = src.chat.filter(x => !x.ch || have.has(x.ch)).concat(alt.chat.filter(x => x.ch && have.has(x.ch) && !theirOwn.has(x.ch)));
+  f.ch = have.has(me.ch) ? me.ch : f.chapters.length ? f.chapters[f.chapters.length - 1].id : null;
+  linkRefs(f); return f;
+}
+// The records after a merge. Taking one side's version makes this copy that version; going against the newer one is a new edit, so the other device sees it as such.
+function tfRecs(me, nf, f, rows, X) {
+  const by = new Map(rows.map(r => [r.u, r])), was = new Map(), set = (k, r) => { if (!was.has(k)) was.set(k, tfm.get(k)); if (r) tfm.set(k, r); else tfm.delete(k); };
+  tfUnits(f).forEach(([u, k, c]) => {
+    const r = by.get(u), old = tfm.get(k), [th, mh] = tfSig(f, u, c), inFile = !c || nf.chapters.some(x => x.id === c.id), s1 = inFile ? tfSig(nf, u, c && nf.chapters.find(x => x.id === c.id)) : null;
+    const x = inFile && (X.u.get(u) || { at: 0, vv: { [tfKey0(s1)]: 1 } }), n = { ...(old || {}), f: f.id, th, mh }; delete n.x;
+    const isFile = x && s1.join() === [th, mh].join();
+    if (!x) { if (old) return; n.at = Date.now(); n.vv = tfBump({}); }
+    else if (!old) { n.at = x.at; n.vv = x.vv; }
+    else if (isFile) { const back = r && (r.st === "mine" || r.st === "gone"); n.at = back ? Date.now() : x.at || old.at; n.vv = back ? tfBump(tfJoin(old.vv, x.vv)) : x.vv; }
+    else if (old.th === th && old.mh === mh) { n.at = old.at; n.vv = r && r.st !== "mine" ? tfBump(tfJoin(old.vv, x.vv)) : old.vv; }
+    else { n.at = Date.now(); n.vv = tfBump(tfJoin(old.vv, x.vv)); }
+    set(k, n);
+  });
+  const n = tfm.get("n:" + f.id); if (n) set("n:" + f.id, { ...n, got: Date.now() });
+  // A chapter left out on purpose: remember that this version was seen, so the same file doesn't offer it as news.
+  rows.forEach(r => { if (r.pick === "mine" && (r.st === "new" || r.st === "gone")) { const x = X.u.get(r.u), o = tfm.get(r.k); if (x) set(r.k, { f: f.id, th: "", mh: "", at: x.at, vv: tfJoin(o ? o.vv : {}, x.vv), x: Date.now() }); } });
+  return was;
+}
 // Call loadAllSnaps() first, so histories are joined rather than replaced.
-function applyFics(plans, sm) {
-  const ops = [], cur0 = S.cur; let added = 0, updated = 0;
-  plans.forEach(({ fic: nf, act }) => {
-    const taken = new Set(); S.fics.forEach(x => { if (act === "update" && x.id === nf.id) return; taken.add(x.id); x.chapters.forEach(c => taken.add(c.id)); });
-    if (act === "copy" || taken.has(nf.id) || nf.chapters.some(c => taken.has(c.id))) { if (act === "copy") nf.title = nf.title.slice(0, 112) + " (copy)"; remapFic(nf, sm); }
-    const at = S.fics.findIndex(x => x.id === nf.id), old = at > -1 ? S.fics[at] : null;
-    if (old) {
-      const ids = new Set(nf.chapters.map(c => c.id)), mine = new Map(old.chapters.map(c => [c.id, c]));
-      nf.chapters.forEach(c => { const o = mine.get(c.id); if (o && o.text !== c.text) { snapshot(o, "Before fic import"); pushUndo(o.id, o.text); } });
-      const extra = old.chapters.filter(c => !ids.has(c.id) && (c.text.trim() || (c.summary || "").trim())), xi = new Set(extra.map(c => c.id));
-      nf.chapters.push(...extra.map(c => ({ ...c }))); nf.chat.push(...old.chat.filter(x => xi.has(x.ch)));
-      S.fics[at] = nf; updated++;
-    } else { S.fics.push(nf); added++; }
-    nf.chapters.forEach(c => {
-      const seen = new Set(), a = (sm.get(c.id) || []).concat(snaps.get(c.id) || []).sort((x, y) => x.t - y.t).filter(x => { const k = x.t + "|" + hashStr(x.text); if (seen.has(k)) return false; seen.add(k); return true; }).slice(-SNAP_MAX);
-      if (a.length) snaps.set(c.id, a); snapLoaded.add(c.id);
-    });
-    ops.push([nf, old]); dirtyFx(nf); S.cur = nf.id; sessionStartByFic.set(nf.id, ficTotalWords(nf));
+function tfJoinSnaps(cs, sm) {
+  cs.forEach(c => {
+    const seen = new Set(), a = (sm.get(c.id) || []).concat(snaps.get(c.id) || []).sort((x, y) => x.t - y.t).filter(x => { const k = x.t + "|" + hashStr(x.text); if (seen.has(k)) return false; seen.add(k); return true; }).slice(-SNAP_MAX);
+    if (a.length) snaps.set(c.id, a); snapLoaded.add(c.id);
+  });
+}
+function applyFics(plans, sm, xs = new Map()) {
+  const ops = [], cur0 = S.cur, was = new Map(); let added = 0, updated = 0, same = 0;
+  const keep = m => m.forEach((v, k) => { if (!was.has(k)) was.set(k, v); });
+  plans.forEach(({ fic: nf, act, me, rows }) => {
+    const X = xs.get(nf.id);
+    if (act === "merge") {
+      if (!rows.length) { keep(tfRecs(me, nf, me, rows, X)); same++; return; }
+      const f = tfMerge(me, nf, rows), left = new Map(f.chapters.map(c => [c.id, c]));
+      tfJoinSnaps(f.chapters, sm);
+      // The version that wasn't picked stays readable in Version history.
+      rows.forEach(r => { const c = left.get(r.u); if (!c || !r.a || !r.b || r.textSame) return; if (r.pick === "file") { snapshot(r.a, "Before fic import"); pushUndo(c.id, r.a.text); } else if (r.st !== "mine") snapshot(r.b, "Other device\u2019s version"); });
+      keep(tfRecs(me, nf, f, rows, X));
+      S.fics[S.fics.indexOf(me)] = f; ops.push([f, me]); updated++; dirtyFx(f); S.cur = f.id; sessionStartByFic.set(f.id, ficTotalWords(f)); return;
+    }
+    const taken = new Set(); S.fics.forEach(x => { taken.add(x.id); x.chapters.forEach(c => taken.add(c.id)); });
+    let moved = false;
+    if (act === "copy" || taken.has(nf.id) || nf.chapters.some(c => taken.has(c.id))) { if (act === "copy") nf.title = nf.title.slice(0, 112) + " (copy)"; remapFic(nf, sm); moved = true; }
+    S.fics.push(nf); added++; tfJoinSnaps(nf.chapters, sm);
+    if (!moved && X) { const m = new Map(); tfUnits(nf).forEach(([u, k, c]) => { const x = X.u.get(u); if (!x) return; m.set(k, tfm.get(k)); const [th, mh] = tfSig(nf, u, c); tfm.set(k, { f: nf.id, th, mh, at: x.at, vv: x.vv, ...(u === "n" ? { got: Date.now() } : {}) }); }); keep(m); }
+    ops.push([nf, null]); dirtyFx(nf); S.cur = nf.id; sessionStartByFic.set(nf.id, ficTotalWords(nf));
   });
   cands = null; chatEdit = null;
   const undo = () => {
     ops.slice().reverse().forEach(([nf, old]) => { const i = S.fics.indexOf(nf); if (i < 0) return; if (old) { S.fics[i] = old; dirtyFx(old); sessionStartByFic.set(old.id, ficTotalWords(old)); } else S.fics.splice(i, 1); });
+    was.forEach((v, k) => { if (v) tfm.set(k, v); else tfm.delete(k); }); tfWrite([...was.keys()]);
     S.cur = S.fics.some(f => f.id === cur0) ? cur0 : S.fics[0] ? S.fics[0].id : null; cands = null; chatEdit = null;
   };
-  return { added, updated, undo };
+  return { added, updated, same, undo, keys: [...was.keys()] };
 }
-async function mergeFics(d, sm) {
-  const plans = await mergeDialog(d.fics); if (!plans || !plans.length) return;
+async function mergeFics(d, sm, xs) {
+  await loadAllSnaps(); await tfFresh();
+  const plans = await mergeDialog(d.fics, xs); if (!plans || !plans.length) return;
   if (ctrl || chatCtrl || fixCtrl) return setStatus("Wait for the current AI job to finish, then import again.");
-  await loadAllSnaps();
-  const r = applyFics(plans, sm); tab = "chapters"; render(); await save(true); if (saveErr || conflict) return;
-  setStatus([r.added ? `Added ${r.added} fic${r.added === 1 ? "" : "s"}` : "", r.updated ? `updated ${r.updated}` : ""].filter(Boolean).join(", ").replace(/^u/, "U") + ".", "info", { label: "Undo", fn: () => { r.undo(); save(true); render(); } });
+  // Keep the whole old fic before anything is replaced: chapters have Version history, but the Bible, secrets, outline and chat don't.
+  const gone = () => plans.some(p => p.me && !live(p.me)), moved = "This fic changed in another tab, so nothing was imported. Try again.", trash = [];
+  if (gone()) return setStatus(moved, "err");
+  for (const p of plans) if (p.act === "merge" && p.rows.some(r => r.pick === "file")) {
+    if (!DB.db) { download(new Blob([ficJson(p.me)], { type: "application/json" }), fileSafe(p.me.title) + " before import " + bkStamp() + ".json"); continue; }
+    try { trash.push(await trashPut(p.me, "import")); }
+    catch (e) { if (!await askYes("Couldn\u2019t keep a copy", `Browser storage is full or blocked, so your current \u201c${p.me.title}\u201d can\u2019t go to Recently deleted. Its Bible and chat would be replaced for good. Update it anyway?`, "Update anyway")) { trash.forEach(k => DB.del(k).catch(() => {})); return; } }
+  }
+  if (gone() || ctrl || chatCtrl || fixCtrl) { trash.forEach(k => DB.del(k).catch(() => {})); return setStatus(gone() ? moved : "Wait for the current AI job to finish, then import again.", "err"); }
+  const r = applyFics(plans, sm, xs); tab = "chapters"; render(); await save(true); if (saveErr || conflict) return;
+  await tfWrite(r.keys);
+  if (!r.added && !r.updated) return setStatus("Nothing to update. This device already has everything in the file.");
+  setStatus([r.added ? `Added ${r.added} fic${r.added === 1 ? "" : "s"}` : "", r.updated ? `updated ${r.updated === 1 && plans.length === 1 ? "\u201c" + plans[0].me.title + "\u201d" : r.updated}` : ""].filter(Boolean).join(", ").replace(/^u/, "U") + "." + (trash.length ? ` Your old cop${trash.length === 1 ? "y is" : "ies are"} in Recently deleted.` : ""), "info", { label: "Undo", fn: async () => { r.undo(); render(); await save(true); if (!saveErr && !conflict) trash.forEach(k => DB.del(k).catch(() => {})); } });
+}
+// quick: from "Get from another device", where replacing everything is never what was asked.
+async function importFile(file, quick) {
+  try {
+    if (ctrl || chatCtrl || fixCtrl) return setStatus("Wait for the current AI job to finish, then import again.");
+    let raw; try { raw = JSON.parse(await file.text()); } catch (e) { throw new Error(quick ? "that isn\u2019t a file from Fic Workbench. Pick the one made with \u201cSend to another device\u201d" : e.message); }
+    const single = !!(raw && raw.fic && !raw.fics), xf = raw && raw.xfer, made = Date.parse(single ? raw.exported : xf && xf.made) || (!single && raw && raw.settings && +raw.settings.lastExport) || 0;
+    if (single) raw = { fics: [raw.fic], settings: {}, snaps: raw.snaps }; else if (raw && typeof raw === "object") delete raw.xfer;
+    const ids = raw && Array.isArray(raw.fics) ? raw.fics.map(f => f && f.id) : [];
+    const [d, sm] = normalize(raw), xs = new Map();
+    d.fics.forEach(f => { xs.set(f.id, tfIn(!ids.includes(f.id) ? null : single ? xf : xf && xf.fics && xf.fics[f.id], made)); });
+    if (single || (quick && d.fics.length)) return await mergeFics(d, sm, xs);
+    const how = await askChoice("Import backup", `This file has ${d.fics.length} fic${d.fics.length === 1 ? "" : "s"}. Replacing swaps out everything here, and your current data downloads as a backup first. Adding keeps your other fics and settings.`, [{ id: "no", label: "Cancel", cls: "g" }, { id: "all", label: "Replace everything", cls: "g d" }].concat(d.fics.length ? [{ id: "merge", label: "Add or update fics", cls: "b" }] : []));
+    if (how === "merge") return await mergeFics(d, sm, xs);
+    if (how !== "all") return;
+    await dlState("fic-workbench-before-import-");
+    // Imported history replaces this tab's; snapSaved stays as disk had it so stale records get removed on save.
+    S = d; snaps = sm; snapPend.clear(); snapLoaded = new Set(); S.fics.forEach(f => f.chapters.forEach(c => snapLoaded.add(c.id))); snapBase = new Map(); HIST_STACK.clear(); cands = null; chatEdit = null;
+    S.fics.forEach(dirtyFx);
+    const keys = []; S.fics.forEach(f => tfUnits(f).forEach(([u, k, c]) => { const [th, mh] = tfSig(f, u, c), x = xs.get(f.id).u.get(u) || { at: 0, vv: { [tfKey0([th, mh])]: 1 } }; tfm.set(k, { f: f.id, th, mh, at: x.at, vv: x.vv }); keys.push(k); }));
+    resetSessionBaseline();
+    render(); await save(true); if (saveErr || conflict) return;   // saveFailed has said so; it is on screen but not stored yet
+    await tfWrite(keys);
+    setStatus("Imported and saved " + S.fics.length + " fic" + (S.fics.length === 1 ? "" : "s") + ".");
+  } catch (err) { setStatus("Import failed: " + err.message, "err"); }
+}
+async function sendFic(f) {
+  const r = await exportFic(f, typeof navigator.share === "function" && typeof navigator.canShare === "function", true); if (!r) return;
+  const k = "n:" + f.id, n = tfm.get(k); if (n) { tfm.set(k, { ...n, sent: Date.now() }); await tfWrite([k]); }
+  drawXfer(); setStatus((r === "shared" ? "Shared. " : "Saved the file to your downloads. Move it to the other device. ") + "There, open Chapters, tap \u201cGet from another device\u201d and pick the file.", "info", { label: "OK", fn: () => {} });
+}
+function getFic() {
+  if (ctrl || chatCtrl || fixCtrl) return setStatus("Wait for the current AI job to finish, then try again.");
+  const inp = document.createElement("input"); inp.type = "file"; inp.id = "tfFile"; inp.accept = "application/json,.json,text/plain,.txt"; inp.style.display = "none";
+  const old = $("tfFile"); if (old) old.remove(); document.body.appendChild(inp);
+  inp.onchange = () => { const x = inp.files[0]; inp.remove(); if (x) importFile(x, true); };
+  inp.addEventListener("cancel", () => inp.remove()); inp.click();
+}
+function drawXfer() {
+  const b = $("xfer"), f = fic(); if (!b || !f) return; const r = tfm.get("n:" + f.id) || {}, l = [r.sent && "Last sent " + tfWhen(r.sent), r.got && "Last received " + tfWhen(r.got)].filter(Boolean).join(" \u00b7 ");
+  b.innerHTML = `<div class="row" style="margin:14px 0 4px"><button class="g grow" type="button" data-a="send">Send to another device</button><button class="g grow" type="button" data-a="get">Get from another device</button></div><div class="mute">${l ? esc(l) + "." : "Moves this whole fic as a file: chapters, Bible and chat."}</div>`;
+  b.querySelector('[data-a="send"]').onclick = () => sendFic(f); b.querySelector('[data-a="get"]').onclick = getFic;
 }
 
 /* ---------- Wire up ---------- */
