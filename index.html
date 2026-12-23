@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PZ3N+fNlO5c29GTnnkbuzyQAmGmOqQgqOFClJ2/kO2A='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ntZQ90WTgjD33Jm4VW2u2AJdV8Ni0uchmz+Ui3RvCoE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -1618,43 +1618,83 @@ const estTok = s => { let n = 0; for (let i = 0; i < s.length; i++) n += s.charC
 const _wc = new WeakMap();
 const chWords = c => { const h = _wc.get(c); if (h && h.t === c.text) return h.n; const n = words(c.text); _wc.set(c, { t: c.text, n }); return n; };
 
+// Ranks model IDs against a search. Every word has to appear, in any order; punctuation is ignored, so "gpt5" and "sonnet claude" both work.
+function rankModels(ids, query) {
+  const split = t => t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), qs = split(query), all = qs.join("");
+  if (!qs.length) return [];
+  return ids.map(id => {
+    const ws = split(id), flat = ws.join(""); let n = flat.includes(all) ? 4 : 0;
+    for (const w of qs) { if (!flat.includes(w)) return null; n += ws.includes(w) ? 3 : ws.some(x => x.startsWith(w)) ? 2 : 0; }
+    return { id, n };
+  }).filter(Boolean).sort((a, b) => b.n - a.n).map(x => x.id);
+}
+const perMil = v => { const n = v * 1e6; return n > 0 && n < 0.01 ? "<$0.01" : "$" + (n >= 100 ? Math.round(n) : Number(n.toPrecision(3)).toString().replace(/\.\d$/, "$&0")); };
 function pickModels(have) {
   return new Promise(res => {
-    const cat = MODEL_CATALOG.filter(m => !have.includes(m.id));
+    const MAX = 30, base = MODEL_CATALOG.map(m => m.id), site = isNano() ? "NanoGPT" : "OpenRouter";
     const picked = new Set(), custom = [];
+    let live = null, failed = false, open = true;
     const d = document.createElement("dialog"); d.className = "sheet"; d.setAttribute("aria-label", "Add models");
     d.innerHTML = `<div class="sheet-h"><h3 style="flex:1">Add models</h3><button class="g ib" type="button" data-x aria-label="Close">${svg("close")}</button></div>
-      <div class="sheet-b"><input type="search" data-q placeholder="Search models" autocomplete="off" aria-label="Search models">
-      <div data-list style="margin-top:6px"></div>
+      <div style="padding:12px 14px 4px"><input type="search" data-q placeholder="Search models" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search models"></div>
+      <div class="sheet-b" style="padding-top:4px"><div data-note class="mute" role="status" style="font-size:13px;margin:4px 2px"></div>
+      <button class="g" type="button" data-retry hidden>Retry</button>
+      <div data-list></div>
       <label style="margin-top:12px">Custom model ID</label>
-      <div class="row" style="margin:0"><input class="grow" data-c placeholder="vendor/model-name" autocomplete="off" autocapitalize="off" aria-label="Custom model ID"><button class="g" type="button" data-addc>Add</button></div>
-      <div class="row" style="margin-top:14px"><button class="b" type="button" data-ok disabled>Add selected</button></div></div>`;
+      <div class="row" style="margin:0"><input class="grow" data-c placeholder="vendor/model-name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Custom model ID"><button class="g" type="button" data-addc>Add</button></div></div>
+      <div data-foot hidden style="padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)"><button class="b" type="button" data-ok style="width:100%">Add selected</button></div>`;
     document.body.appendChild(d);
-    const list = d.querySelector("[data-list]"), ok = d.querySelector("[data-ok]"), q = d.querySelector("[data-q]");
+    const $q = k => d.querySelector("[data-" + k + "]"), list = $q("list"), ok = $q("ok"), q = $q("q"), note = $q("note"), retry = $q("retry");
     const paint = () => {
-      const f = q.value.trim().toLowerCase();
-      const rows = custom.map(id => ({ id, custom: true })).concat(cat).filter(m => !f || (m.id + " " + prettyModel(m.id)).toLowerCase().includes(f));
-      list.innerHTML = rows.length ? "" : '<div class="empty">No matches. Add it as a custom ID below.</div>';
-      rows.forEach(m => {
-        const l = document.createElement("label"); l.className = "brow";
-        l.innerHTML = `<input type="checkbox" style="width:auto;flex:0 0 auto" ${picked.has(m.id) ? "checked" : ""}><span class="bmain"><span class="bn">${esc(prettyModel(m.id))}</span><span class="bp">${esc(m.id)}${m.note ? " \u00b7 " + esc(m.note) : ""}</span></span><span class="bside">${m.tier ? `<span class="bt on">${esc(m.tier)}</span>` : ""}${m.custom ? '<span class="bt">custom</span>' : ""}</span>`;
-        l.querySelector("input").onchange = e => { if (e.target.checked) picked.add(m.id); else picked.delete(m.id); sync(); };
+      const f = q.value.trim();
+      // Your own custom IDs and the defaults stay searchable while the live list is loading or can't be reached.
+      const pool = [...new Set([...custom, ...base, ...(live ? [...live.keys()].filter(id => !live.get(id).x) : [])])];
+      const hits = f ? rankModels(pool, f) : [...new Set([...picked, ...custom, ...base])].filter(id => !have.includes(id));
+      const rows = f ? hits.slice(0, MAX) : hits;
+      note.textContent = failed ? `Couldn\u2019t load the model list from ${site}.` + (f && !rows.length ? " You can still add a custom ID below." : "")
+        : !live ? `Loading models from ${site}\u2026`
+        : !f ? `Type to search all ${site} models.`
+        : !hits.length ? "No matches. Add it as a custom ID below."
+        : hits.length > MAX ? `Showing ${MAX} of ${hits.length}. Keep typing to narrow it down.`
+        : hits.length + (hits.length === 1 ? " match" : " matches");
+      retry.hidden = !failed;
+      list.innerHTML = "";
+      rows.forEach(id => {
+        const p = live && live.get(id), has = have.includes(id), priced = p && p.p >= 0 && p.c >= 0;
+        const free = priced ? p.p === 0 && p.c === 0 : /:free$/i.test(id);
+        const l = document.createElement("label"); l.className = "brow"; if (has) l.style.cssText = "opacity:.6;cursor:default";
+        l.innerHTML = `<input type="checkbox" style="width:auto;flex:0 0 auto" ${has || picked.has(id) ? "checked" : ""} ${has ? "disabled" : ""}><span class="bmain"><span class="bn">${esc(prettyModel(id))}</span><span class="bp">${esc(id)}</span>${priced && !free ? `<span class="bp">${perMil(p.p)} in, ${perMil(p.c)} out per 1M tokens</span>` : ""}</span><span class="bside">${has ? '<span class="bt">added</span>' : ""}${free ? '<span class="bt on">Free</span>' : ""}${custom.includes(id) ? '<span class="bt">custom</span>' : ""}</span>`;
+        l.querySelector("input").onchange = e => { if (e.target.checked) picked.add(id); else picked.delete(id); sync(); };
         list.appendChild(l);
       });
     };
-    const sync = () => { ok.disabled = !picked.size; ok.textContent = picked.size ? "Add " + picked.size + " selected" : "Add selected"; };
-    q.oninput = paint;
-    d.querySelector("[data-addc]").onclick = () => {
-      const c = d.querySelector("[data-c]"), id = c.value.trim();
+    const sync = () => { $q("foot").hidden = !picked.size; ok.textContent = "Add " + picked.size + " selected"; };
+    const load = async () => {
+      failed = false; paint();
+      await loadPrices();
+      if (!open) return;
+      live = priceMap && priceMap.size ? priceMap : null; failed = !live; paint();
+    };
+    q.oninput = () => { paint(); d.querySelector(".sheet-b").scrollTop = 0; };
+    retry.onclick = load;
+    $q("addc").onclick = async () => {
+      const c = $q("c"); let id = c.value.trim();
       if (!id) return;
-      if (!have.includes(id) && !custom.includes(id) && !cat.some(m => m.id === id)) custom.unshift(id);
-      picked.add(id); c.value = ""; paint(); sync();
+      if (live && !live.has(id)) {
+        const same = [...live.keys()].find(x => x.toLowerCase() === id.toLowerCase());
+        if (same) id = same;
+        // Endings such as :nitro or :online are options on a listed model, so only the part before them is checked.
+        else if (!id.startsWith("@") && !live.has(id.replace(/:[^:/]*$/, "")) && !await askYes("Add this ID anyway?", `\u201c${id}\u201d isn\u2019t in ${site}\u2019s model list. If it\u2019s a typo, writing with it will fail.`, "Add anyway")) return;
+      }
+      if (have.includes(id)) { c.value = ""; note.textContent = prettyModel(id) + " is already in your list."; d.querySelector(".sheet-b").scrollTop = 0; return; }
+      if (!custom.includes(id) && !base.includes(id) && !(live && live.has(id))) custom.unshift(id);
+      picked.add(id); c.value = ""; q.value = ""; paint(); sync(); d.querySelector(".sheet-b").scrollTop = 0;
     };
     let out = null;
     ok.onclick = () => { out = [...picked]; d.close(); };
-    d.querySelector("[data-x]").onclick = () => d.close();
-    d.addEventListener("close", () => { d.remove(); res(out); });
-    openDlg(d); paint();
+    $q("x").onclick = () => d.close();
+    d.addEventListener("close", () => { open = false; d.remove(); res(out); });
+    openDlg(d); load();
   });
 }
 // Open a dialog, named (and for questions, described) by its own heading and text so screen readers announce it.
@@ -2756,21 +2796,26 @@ function scrollThumb(m, box, els) {
 }
 function updCtxSoon() { clearTimeout(_cx); _cx = setTimeout(updCtx, 250); }
 let priceMap = null, priceP = null;
-// OpenRouter's model list is large, so only the prices are kept, cached for a day in localStorage.
+// OpenRouter's model list is large, so only the IDs, the prices and a mark on models that don't just write text are kept, cached for a day in localStorage. The model picker searches this list too.
+// Unlabelled models count as text, so a provider that leaves the label out hides nothing.
+const nonText = x => {
+  const a = (x && x.architecture) || {}, o = Array.isArray(a.output_modalities) ? a.output_modalities : typeof a.modality === "string" && a.modality.includes("->") ? a.modality.split("->").pop().split("+") : [];
+  return o.length > 0 && o.some(k => String(k).trim().toLowerCase() !== "text");
+};
 const priceKey = () => KEY + ".prices" + (isNano() ? ".nano" : ""), PRICE_TTL = 864e5;
 function loadPrices() {
   const nano = isNano(), pk = priceKey();
   if (!priceMap) try {
     const c = JSON.parse(localStorage.getItem(pk) || "null");
-    if (c && Array.isArray(c.m) && Date.now() - c.t < PRICE_TTL) { priceMap = new Map(c.m.map(([id, p, q]) => [id, { p: p ?? NaN, c: q ?? NaN }])); return Promise.resolve(); }
+    if (c && c.v === 2 && Array.isArray(c.m) && Date.now() - c.t < PRICE_TTL) { priceMap = new Map(c.m.map(([id, p, q, x]) => [id, { p: p ?? NaN, c: q ?? NaN, x: !!x }])); return Promise.resolve(); }
   } catch (e) {}
   if (!priceP) priceP = fetch(nano ? NANO_BASE + "/models?detailed=true" : OR_BASE + "/models").then(r => r.ok ? r.json() : null).then(j => {
     if (nano !== isNano()) { priceP = null; return; }   // provider was switched while this was loading
     if (j && Array.isArray(j.data)) {
       const sc = nano ? 1e-6 : 1;   // OpenRouter prices are per token, NanoGPT's are per million tokens
-      const m = j.data.map(x => [x.id, parseFloat(x.pricing && x.pricing.prompt) * sc, parseFloat(x.pricing && x.pricing.completion) * sc]);
-      priceMap = new Map(m.map(([id, p, q]) => [id, { p, c: q }]));
-      try { localStorage.setItem(pk, JSON.stringify({ t: Date.now(), m })); } catch (e) {}
+      const m = j.data.map(x => [x.id, parseFloat(x.pricing && x.pricing.prompt) * sc, parseFloat(x.pricing && x.pricing.completion) * sc, nonText(x) ? 1 : 0]);
+      priceMap = new Map(m.map(([id, p, q, x]) => [id, { p, c: q, x: !!x }]));
+      try { localStorage.setItem(pk, JSON.stringify({ v: 2, t: Date.now(), m })); } catch (e) {}
     }
     else priceP = null;
   }).catch(() => { priceP = null; });
