@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ujFCUNPg3vG7xEGWnls9rGB86p1RbgNB6yGd0Ecmxrs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ORxaZYVIPiFYE2B02v19mxakK7Qbs9uoYXIuDp/99TM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -316,7 +316,7 @@ body.typing .planbar{display:none}
 .planfoot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));margin:16px -14px 0;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);flex-wrap:nowrap}
 @media (max-width:360px){.cmd-tools #nxt span{display:none}}
 @media (max-width:699px){.cmd-top{flex-wrap:nowrap}.cmd-meta{flex:1 1 0;min-width:30%;flex-direction:column;line-height:1.45}.cmd-meta>.sep{display:none}.cmd-meta #ctx{max-width:100%}.cmd-tools{width:auto;max-width:64%;flex:0 1 auto}#tuneBtn{flex:0 1 auto!important}
-.cmd-top:not(.warned) .cmd-meta #ctx{flex-direction:column}.cmd-top:not(.warned) .cmd-meta .cxs{display:none}
+.cmd-top:not(.warned) .cmd-meta{flex-flow:row wrap;margin-left:-14px;clip-path:inset(0 0 0 14px)}.cmd-top:not(.warned) .cmd-meta>:is(#wc,#ctx)::before{content:"\B7";flex:none;display:inline-block;width:14px;text-align:center}.cmd-top:not(.warned) .cmd-meta :is(.cxs,.cxs~.cx1){display:none}
 .cmd-top.warned{flex-wrap:wrap}.cmd-top.warned .cmd-meta{flex:1 1 100%}.cmd-top.warned .cmd-tools{width:100%;max-width:100%}.cmd-top.warned #tuneBtn{flex:1 1 0!important}}
 .when{color:var(--acctx)!important;font-weight:500}
 .brow .bond2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -364,8 +364,8 @@ body:not(.typing):not(.full-ed) #edRow:not(.reading) :is(.fmt,.jump),#edRow.read
 #bkMark::after{content:"";position:absolute;inset:0 -4px}
 #bkMark[hidden]{display:none}
 @media (max-width:480px){#headStats .sess{display:none}}
-/* Typing on a phone: hide the nav and the panel extras so the keyboard leaves room for the chapter. Selection actions and Generate stay. */
-@media (max-width:700px) and (pointer:coarse){body.typing nav,body.typing .cmd-top,body.typing #ins,body.typing-ins nav,body.typing #selCount{display:none!important}}
+/* Typing on a phone: hide the nav and the panel extras so the keyboard leaves room for the chapter. Selection actions and Generate stay, and so does the instruction while text is selected, because Use instruction applies it. */
+@media (max-width:700px) and (pointer:coarse){body.typing nav,body.typing .cmd-top,body.typing #selBar[hidden]~#ins,body.typing-ins nav,body.typing #selCount{display:none!important}}
 @media (max-width:999px){main.wr>.cmd{bottom:-6px}}
 /* A phone on its side is too short to keep the buttons on screen over the text: the page scrolls instead. */
 @media (max-width:999px) and (max-height:480px) and (orientation:landscape) and (pointer:coarse){body:not(.typing) main.wr>.cmd{position:static}body:not(.full-ed) main.wr .prose{min-height:calc(100dvh - 150px)}body.typing nav{display:none!important}}
@@ -644,7 +644,7 @@ const THINK_OPTS = [["", "Thinking: Default"], ["off", "Thinking: Off"], ["low",
 
 const ICONS = { xsend: "M12 16V4M7 9l5-5 5 5M4 20h16", xget: "M12 4v12M7 11l5 5 5-5M4 20h16",
   up: "M12 19V5M5 12l7-7 7 7", close: "M6 6l12 12M18 6L6 18",
-  again: "M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5", refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5", undo: "M3 7v6h6M3.5 13a9 9 0 1 0 2.6-6.4L3 10", redo: "M21 7v6h-6M20.5 13a9 9 0 1 1-2.6-6.4L21 10",
+  refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5", undo: "M3 7v6h6M3.5 13a9 9 0 1 0 2.6-6.4L3 10", redo: "M21 7v6h-6M20.5 13a9 9 0 1 1-2.6-6.4L21 10",
   down: "M12 5v14M19 12l-7 7-7-7", expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
   collapse: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
@@ -1581,6 +1581,7 @@ let _toastT;
 // Keep the message above the buttons and the bottom bar. Both can change size while it shows (typing on a phone hides them), so it is placed again whenever they do.
 function placeToast() {
   const el = $("toast"); if (!el) return;
+  el.style.left = "50%";
   const ct = document.querySelector("main.wr .cmd-top"), cb = ct && ct.closest(".cmd").querySelector(".bar");
   if (ct && ct.offsetHeight && cb && !SPLIT.matches) {
     // Over the word count and the model, and the instruction box if it needs more room. Never over Generate or Stop.
@@ -1588,6 +1589,9 @@ function placeToast() {
     el.style.top = Math.max(8, Math.min(ct.getBoundingClientRect().top, cb.getBoundingClientRect().top - 6 - el.offsetHeight)) + "px"; return;
   }
   el.style.width = "max-content"; el.style.maxWidth = "90vw"; el.style.top = "auto";
+  // Wide windows: over the chapter column, so it never covers the panel with Generate.
+  const er = SPLIT.matches && !fullEd && document.querySelector("main.split #edRow"), eb = er && er.getBoundingClientRect();
+  if (eb && eb.width) { el.style.left = eb.left + eb.width / 2 + "px"; el.style.maxWidth = eb.width - 24 + "px"; }
   const nv = document.querySelector("nav"), br = document.querySelector(".cmd, .bar");
   el.style.bottom = ((nv && nv.offsetHeight ? nv.offsetHeight : 16) + (br && br.offsetHeight && !(SPLIT.matches && br.closest(".split")) ? br.offsetHeight : 0) + 12) + "px";
 }
@@ -2504,17 +2508,17 @@ function viewWrite(m) {
       <dialog id="tuneSheet" class="sheet" aria-labelledby="tuneH"><div class="sheet-h"><h3 id="tuneH" style="flex:1">Generation settings</h3><button class="g ib" id="tuneX" type="button" aria-label="Close">${svg("close")}</button></div><div class="sheet-b tune-drawer" id="tuneBody">
         <section>
           <div class="tune-h"><h4 class="bgrp">This chapter</h4><button class="g ib" id="povHelpB" type="button" aria-expanded="false" aria-controls="povHelp" aria-label="How point of view works" title="How point of view works">${svg("help")}</button></div>
-          <div class="mute bhelp" id="povHelp" hidden>With a character, the narration sticks to what they know. Omniscient can go into anyone\u2019s thoughts. If it switches partway through the chapter, put the cursor there and add a change.</div>
+          <div class="mute bhelp" id="povHelp" hidden>With a character, the narration sticks to what they know. Omniscient can go into anyone\u2019s thoughts. If it switches partway through the chapter, set the first one here, then put the cursor where it switches and add a change.</div>
           <label for="povSel">Point of view</label><select id="povSel">${povOpts(f, c)}</select><div id="povBox"></div><details class="more" id="clkBox"><summary>Story clock: <span id="clkSum">${esc(clkShort(f, f.chapters.indexOf(c)) || "not set")}</span></summary>${clkHtml(c.clk, f.chapters[0] === c)}</details>
         </section>
         <section>
           <h4 class="bgrp">Next generation</h4>
+          <div><label for="mod">Model</label><select id="mod" aria-label="Model">${models.map(x => `<option value="${esc(x)}" ${x === S.settings.model ? "selected" : ""}>${esc(modLabel(x))}</option>`).join("")}</select></div>
+          <div class="prow"><label for="pSel">Prompt</label><select id="pSel" title="Style prompt sent with every generation and chat message">${promptList().map(p => `<option value="${esc(p.id)}" ${p === curPrompt() ? "selected" : ""}>${esc(promptName(p))}</option>`).join("")}</select><button class="g ib" id="pEdit" type="button" aria-label="Edit prompts" title="Edit prompts">${svg("edit")}</button></div>
           <div class="lenrow">
             <div><label>Length</label><div class="seg" id="lenSeg" role="group" aria-label="Length">${[["300", "Short"], ["700", "Medium"], ["1500", "Long"]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === curLen}">${l} <span class="sub">${v}<span aria-hidden="true">w</span><span class="vh"> words</span></span></button>`).join("")}</div><input type="hidden" id="len" value="${curLen}"></div>
             <div><label for="nn">Variations <span id="costHint" class="mute"></span></label><select id="nn">${[1, 2, 3, 4].map(k => `<option value="${k}" ${k === getN() ? "selected" : ""}>${k} ${k === 1 ? "option" : "options"}</option>`).join("")}</select></div>
           </div>
-          <div><label for="mod">Model</label><select id="mod" aria-label="Model">${models.map(x => `<option value="${esc(x)}" ${x === S.settings.model ? "selected" : ""}>${esc(modLabel(x))}</option>`).join("")}</select></div>
-          <div class="prow"><label for="pSel">Prompt</label><select id="pSel" title="Style prompt sent with every generation and chat message">${promptList().map(p => `<option value="${esc(p.id)}" ${p === curPrompt() ? "selected" : ""}>${esc(promptName(p))}</option>`).join("")}</select><button class="g ib" id="pEdit" type="button" aria-label="Edit prompts" title="Edit prompts">${svg("edit")}</button></div>
           <div class="mute" id="spToday"></div>
         </section>
         <details class="adv" id="advBox" ${advOpen ? "open" : ""}><summary><span class="bgrp">Advanced</span><span class="mute" id="advSum"></span></summary>
@@ -2538,7 +2542,7 @@ function viewWrite(m) {
         <button class="b big" id="gen" title="Continue the chapter from the end">Generate</button>
         <button class="b big stop" id="stop" hidden aria-label="Stop generating"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Stop</button>
         <button class="g qa" id="undo" type="button" disabled aria-label="Undo" title="Undo">${svg("undo")}<small>Undo</small></button>
-        <button class="g qa" id="regen" type="button" disabled aria-label="Regenerate last passage or chapter" title="Regenerate last passage or chapter">${svg("again")}<small>Regenerate</small></button>
+        <button class="g qa" id="regen" type="button" disabled aria-label="Regenerate last passage or chapter" title="Regenerate last passage or chapter">${svg("refresh")}<small>Regenerate</small></button>
         <button class="g" id="more" aria-label="Chapter tools" aria-haspopup="dialog" aria-expanded="false" title="Chapter tools">${svg("more")}<small>Tools</small></button>
         <dialog class="sheet" id="menu" aria-labelledby="menuH"><div class="sheet-h"><h3 id="menuH" style="flex:1">Chapter tools</h3><button class="g ib mob" id="mTop" type="button" aria-label="Jump to top of chapter" title="Jump to top">${svg("up")}</button><button class="g ib mob" id="mBot" type="button" aria-label="Jump to bottom of chapter" title="Jump to bottom">${svg("down")}</button><button class="g ib" id="menuX" type="button" aria-label="Close">${svg("close")}</button></div><div class="sheet-b">
           <button class="mrow" id="planBtn" type="button">${svg("lines")}<span>Plan the scene<small>Short beats that Generate writes one at a time</small></span></button>
@@ -6713,13 +6717,13 @@ function msgMenu(f, x) {
     }
   };
   const d = x.role === "user"
-    ? openSheet("Your message", row("rg", "again", "Regenerate", "Replaces the reply to this message", "", off) + row("dl", "trash", "Delete", "Removes this message", "warn del", off))
+    ? openSheet("Your message", row("rg", "refresh", "Regenerate", "Replaces the reply to this message", "", off) + row("dl", "trash", "Delete", "Removes this message", "warn del", off))
     : openSheet("This reply", `<div class="bgrp" style="margin-top:0">Bible</div>`
       + row("ub", "spark", "Update Bible from this reply", "Suggests changes to any tab, for you to approve", "", off)
       + row("bd", "chat", "Use for Bonds", "Suggests changes to how characters see each other")
       + row("sv", "insert", "Save as a new entry", "Keeps the whole reply, word for word")
       + `<div class="bgrp">Reply</div><div class="mgrid"><button type="button" data-act="cp">${svg("copy")}Copy</button><button type="button" data-act="ed" ${off}>${svg("edit")}Edit</button></div>`
-      + row("rg", "again", "Regenerate", "Writes a new reply in place of this one", "", off)
+      + row("rg", "refresh", "Regenerate", "Writes a new reply in place of this one", "", off)
       + row("dl", "trash", "Delete", "Removes this reply", "warn del", off));
   d.querySelectorAll("[data-act]").forEach(b => { b.onclick = () => { d.close(); act[b.dataset.act](); }; });
 }
@@ -8176,7 +8180,7 @@ function drawPovs(f, c) {
   const got = new Map(povSw(c).map(x => [x.s, x.p])), list = (c.povs || []).slice().sort((a, b) => (got.get(a) ?? 1e12) - (got.get(b) ?? 1e12));
   box.innerHTML = list.map(x => { const q = (x.post || "").slice(0, 45), w = !got.has(x) ? "" : x.post ? `From \u201c${q}${x.post.length > 45 ? "\u2026" : ""}\u201d` : "From what you write next";
     return `<div data-p="${esc(x.id)}" style="margin-top:10px"><div class="mute" style="display:flex;align-items:center;gap:8px;overflow-wrap:anywhere${w ? "" : ";color:var(--warn)"}"><span style="flex:1;min-width:0">${w ? esc(w) : "Lost its place, so it isn\u2019t used. Put the cursor where it starts, then move it."}</span><button class="g" type="button" data-mv style="min-height:44px;flex:none;white-space:nowrap">Move to cursor</button></div><div class="row" style="margin:4px 0 0;flex-wrap:nowrap"><select class="grow" style="min-width:0" aria-label="Point of view from here">${povOpts(f, x)}</select><button class="g ib" type="button" aria-label="Remove this change">${svg("close")}</button></div></div>`; }).join("")
-    + `<select id="povAdd" style="margin-top:10px" aria-label="Change the point of view at the cursor"><option value="__none__" selected>+ Change POV at the cursor\u2026</option>${povOpts(f, { omni: false }).replace(/<option value="">Not set<\/option>/, "")}</select>`;
+    + (!list.length && !c.pov && !c.omni ? "" : `<select id="povAdd" style="margin-top:10px" aria-label="Change the point of view at the cursor"><option value="__none__" selected>+ Change POV at the cursor\u2026</option>${povOpts(f, { omni: false }).replace(/<option value="">Not set<\/option>/, "")}</select>`);
   const redo = () => { document.activeElement && document.activeElement.blur(); save(); updCtx(); drawPovs(f, c); paintRead(c); };
   const atStart = p => !c.text.slice(0, p).trim() && !setStatus("That is the start of the chapter. Use the Point of view menu for it, or put the cursor further down.", "info");
   box.querySelectorAll("[data-p]").forEach(d => {
@@ -8189,7 +8193,7 @@ function drawPovs(f, c) {
     };
     d.querySelector('[aria-label="Remove this change"]').onclick = () => { c.povs = c.povs.filter(y => y !== x); if (!c.povs.length) delete c.povs; redo(); };
   });
-  $("povAdd").onchange = async e => {
+  if ($("povAdd")) $("povAdd").onchange = async e => {
     const p = povCaret(c), v = e.target.value;
     if (v === "__none__") return;
     if (atStart(p)) return redo();
