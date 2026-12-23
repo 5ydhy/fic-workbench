@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RdWBRO6Pb3qbIbCN5xK9pTfSPPCe6JhUPDr6oVxE49c='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sNrPmSGgmZSDvAtALVUkjcdShMmRWnlAaAQDnORqs/k='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -436,21 +436,19 @@ const KEY = "ficWorkbench.v1";
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const DEFAULT_MODELS = [
-  "anthropic/claude-opus-5.5",
   "anthropic/claude-opus-5.6",
-  "anthropic/claude-sonnet-5.5",
   "anthropic/claude-sonnet-5.6",
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-fable-5.2",
-  "google/gemini-4-argon",
+  "google/gemini-4-carbon",
+  "google/gemini-4-neon",
   "google/gemini-helium",
   "moonshotai/kimi-k3.1-pro",
   "z-ai/glm-5.3",
-  "z-ai/glm-5.3-flash",
-  "deepseek/deepseek-v4.1-flash-1214"
+  "z-ai/glm-5.3-flash"
 ];
 const OR_CHAT = "anthropic/claude-haiku-5.5";
-const OR_MAIN = "anthropic/claude-sonnet-5.5";
+const OR_MAIN = "google/gemini-4-carbon";
 const MODEL_CATALOG = DEFAULT_MODELS.map(id => ({ id, tier: /:free$/i.test(id) ? "Free" : "" }));
 const MODEL_WORDS = { glm: "GLM", gpt: "GPT", deepseek: "DeepSeek", mimo: "MiMo", kimi: "Kimi", claude: "Claude", gemini: "Gemini", qwen: "Qwen", grok: "Grok", llama: "Llama", mistral: "Mistral" };
 function prettyModel(id) {
@@ -462,18 +460,15 @@ const tierOf = id => { const c = MODEL_CATALOG.find(x => x.id === id); return (c
 const modLabel = id => { const n = prettyModel(id), t = tierOf(id); return n + (t && !(t === "Free" && /free$/i.test(n)) ? " \u00b7 " + t : ""); };
 const CHAT_MODELS = [
   "anthropic/claude-haiku-5.5",
-  "anthropic/claude-sonnet-5.5",
   "anthropic/claude-sonnet-5.6",
-  "google/gemini-4-hydrogen",
-  "deepseek/deepseek-v4.1-flash",
-  "deepseek/deepseek-v3.2",
+  "google/gemini-helium",
   "z-ai/glm-5.3-flash"
 ];
 
 const canonModel = model => String(model || "").trim().toLowerCase();
 function defaultTempFor(model, mode = "gen") {
   const m = canonModel(model), isChat = mode === "chat";
-  if (m.startsWith("google/gemini")) return isChat ? 1.0 : 1.2;
+  if (m.startsWith("google/gemini")) return 1;
   if (m.startsWith("anthropic/claude")) return isChat ? 0.85 : 1.0;
   if (/^deepseek\/deepseek-r1/.test(m)) return 0.6;
   if (m.startsWith("deepseek/") || m.startsWith("z-ai/glm") || /^(qwen\/|google\/gemma)/.test(m)) return isChat ? 0.7 : 0.8;
@@ -483,6 +478,13 @@ function defaultTempFor(model, mode = "gen") {
   return isChat ? 0.8 : 0.9;
 }
 const clampModelTemp = (model, temp) => /^anthropic\//i.test(canonModel(model)) ? Math.min(1, temp) : temp;
+
+// Gemini 4 models always run at temperature 1.0 and ignore any other value.
+const isFixedTemp = model => /^(?:google\/)?gemini-4(?![\d.])/.test(canonModel(model));
+// Google recommends room for at least 32,768 tokens on Gemini 4, because thinking counts against the reply limit. Used for story text.
+const replyRoom = (model, n) => isFixedTemp(model) ? Math.max(32768, n) : n;
+const tempRecText = model => isFixedTemp(model) ? "(fixed at 1.0)" : `(rec: ${defaultTempFor(model, "gen")})`;
+const chatTempTitle = model => isFixedTemp(model) ? "This model always runs at 1.0" : `Recommended for ${model}: ${defaultTempFor(model, "chat")}`;
 
 // Claude Opus and Sonnet 5.6 always think and don't take a temperature.
 const isClaude56 = model => /^(?:anthropic\/)?claude-(?:opus|sonnet)-5[.-]6(?![\d.])/.test(canonModel(model));
@@ -494,6 +496,65 @@ function fitClaude56(body) {
 }
 
 const DEFAULT_STYLE = `[STYLE]
+Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
+
+Voice: every character sounds like themselves: their words, rhythm, humour and habits. Follow the story bible first, then canon. Keep names, nicknames and honorifics as the story already uses them.
+
+Be concrete. Name the object, the gesture, the sound. One exact detail beats three general ones.
+
+Emotion: show most of it through action, choices and dialogue. How people handle a feeling depends on who they are: some dodge it, some joke, some say it outright. The viewpoint character may name a feeling now and then in their own words, but never explain what a gesture meant.
+
+Dialogue: tags are mostly "said" or "asked", or an action beat. People interrupt and trail off. Use an em dash only for speech that is cut off, and an ellipsis for trailing off.
+
+Rhythm: vary sentence length. Start a new paragraph for each speaker. Let paragraph length follow the scene: short in fast moments, fuller when a place or thought needs room. Let humour land where the characters are funny.
+
+Scenes: each character present wants something, and acts on it. By the end of a scene, something has changed, even slightly: a choice, a discovery, a new problem.
+
+Endings: when the beat is done, stop on the last action or line of dialogue. No summary, no moral, no reflective closing line.
+
+Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding), "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`;
+// The previous default: a prompt still word for word this one gets the new default.
+const OLD_STYLES = [`[STYLE]
+Point of view: follow the chapter's POINT OF VIEW notes. With none, use close third person, past tense, one character per scene. Never report what the viewpoint character can't know.
+
+Let the viewpoint character shape the prose: what they notice first, what they compare things to, how long their sentences run, what they refuse to admit. Two characters describing the same room should not sound alike. Take each one's manner from the story bible.
+
+Voice: every character sounds like themselves in canon and the story bible. Keep names, nicknames and honorifics as the story already uses them.
+
+Narration: calm, dry and deadpan, even when events are horrible. Keep comedy and menace in the same scene, and never signal which one to feel.
+
+Detail: small physical objects carry the emotion. Choose one, describe it plainly, and bring it back later with more weight.
+
+Emotion: the viewpoint character may name a feeling now and then in their own words, but never explain what a gesture meant.
+
+Comparisons: plain, domestic and exact. At most one in a paragraph, and none in many.
+
+Dialogue: short and quick, with subtext. Tags are mostly "said", or an action beat. Use an em dash only for cut-off speech.
+
+Rhythm: mix long sentences joined by "and" with short, flat ones. A one-line paragraph may land a turn or a joke. Use "did not" statements only where the refusal matters.
+
+Scenes: everyone present wants something and acts on it. Let characters hide things, and don't explain what they hid. By the end of a scene, something has changed, even slightly: a choice, a discovery, a new problem.
+
+Endings: when the beat is done, stop on a small action, an object or a line of dialogue. No summary, no moral.
+
+Avoid: stock body reactions, "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and repeating "for a long moment", "a little" and "very".`, `[STYLE]
+Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
+
+Voice: every character sounds like themselves in canon: their words, rhythm, humour and habits. Keep names, nicknames and honorifics as the story already uses them.
+
+Be concrete. Name the object, the gesture, the sound. One exact detail beats three general ones.
+
+Emotion: show most of it through action, choices and dialogue. How people handle a feeling depends on who they are: some dodge it, some joke, some say it outright. The viewpoint character may name a feeling now and then in their own words, but never explain what a gesture meant.
+
+Dialogue: tags are mostly "said" or "asked", or an action beat. People interrupt and trail off. Use an em dash only for speech that is cut off, and an ellipsis for trailing off.
+
+Rhythm: vary sentence length. Start a new paragraph for each speaker. Let paragraph length follow the scene: short in fast moments, fuller when a place or thought needs room. Let humour land where the characters are funny.
+
+Scenes: each character present wants something, and acts on it. By the end of a scene, something has changed, even slightly: a choice, a discovery, a new problem.
+
+Endings: when the beat is done, stop on the last action or line of dialogue. No summary, no moral, no reflective closing line.
+
+Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding), "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`, `[STYLE]
 Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
 
 Voice: every character sounds like themselves in canon: their words, rhythm, humour and habits. Keep names, nicknames and honorifics as the story already uses them.
@@ -508,9 +569,7 @@ Rhythm: vary sentence length. Keep paragraphs short, with a new paragraph for ea
 
 Endings: when the beat is done, stop on the last action or line of dialogue. No summary, no moral, no reflective closing line.
 
-Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding), "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`;
-// The previous default: a prompt still word for word this one gets the new default.
-const OLD_STYLES = [`[STYLE]
+Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding), "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`, `[STYLE]
 Close third person, past tense, tight on the POV character. Stay inside what they notice, want, and misread. Don't report what they can't know.
 
 Be concrete. Name the object, the gesture, the sound. One exact detail beats three general ones.
@@ -525,7 +584,7 @@ When the beat is done, stop on the last action or line of dialogue. No summary, 
 
 Avoid: stock body reactions (breath hitching, shivers, hammering hearts), "not just X, but Y" constructions, and phrases like "a testament to".`];
 const LEGACY_STYLE_HEAD = "[STYLE DIRECTIVE: GROUNDED LITERARY REALISM]";
-const STYLE_VER = 3;
+const STYLE_VER = 6;
 
 const FONTS = {
   serif: ["Literary Serif", "Georgia,'Iowan Old Style',serif"],
@@ -2373,7 +2432,7 @@ function viewWrite(m) {
         <details class="adv" id="advBox" ${advOpen ? "open" : ""}><summary><span class="bgrp">Advanced</span><span class="mute" id="advSum"></span></summary>
           <div class="adv-g">
             <div><label for="wThink">Thinking</label><select id="wThink" aria-label="Thinking effort">${THINK_OPTS.map(([v, l]) => `<option value="${v}" ${v === (S.settings.think || "") ? "selected" : ""}>${l.replace("Thinking: ", "")}</option>`).join("")}</select></div>
-            <div><label for="tmp">Temperature <span id="tmpRec" class="mute" style="cursor:pointer;text-decoration:underline dotted" title="Click to apply recommended temperature for this model">(rec: ${defaultTempFor(S.settings.model || models[0], "gen")})</span></label><input id="tmp" type="number" min="0" max="2" step="0.05" inputmode="decimal" value="${getTemp()}"></div>
+            <div><label for="tmp">Temperature <span id="tmpRec" class="mute" style="cursor:pointer;text-decoration:underline dotted" title="Click to apply recommended temperature for this model">${tempRecText(S.settings.model || models[0])}</span></label><input id="tmp" type="number" min="0" max="2" step="0.05" inputmode="decimal" value="${isFixedTemp(S.settings.model || models[0]) ? 1 : getTemp()}" ${isFixedTemp(S.settings.model || models[0]) ? "disabled" : ""}></div>
             <div><label for="cs">Context size</label><select id="cs">${[["standard", "Standard"], ["large", "Large"], ["max", "Max"]].map(([v, l]) => `<option value="${v}" ${v === (S.settings.ctx || "standard") ? "selected" : ""}>${l} (${ctxMax(v)})</option>`).join("")}</select></div>
             <div><label for="cw">Warn above ($)</label><input id="cw" type="number" min="0" step="0.05" inputmode="decimal" value="${Number.isFinite(parseFloat(S.settings.costWarn)) ? S.settings.costWarn : 0.5}" aria-label="Warn before sending a request estimated above this many dollars. 0 turns it off."></div>
           </div>
@@ -2562,8 +2621,8 @@ function viewWrite(m) {
   $("mod").onchange = e => {
     S.settings.model = e.target.value;
     const rec = defaultTempFor(S.settings.model, "gen");
-    S.settings.temp = rec; $("tmp").value = rec;
-    if ($("tmpRec")) $("tmpRec").textContent = `(rec: ${rec})`;
+    S.settings.temp = rec; $("tmp").value = rec; $("tmp").disabled = isFixedTemp(S.settings.model);
+    if ($("tmpRec")) $("tmpRec").textContent = tempRecText(S.settings.model);
     save(); modName();
   };
   $("wThink").onchange = e => { S.settings.think = e.target.value; save(); modName(); };
@@ -2796,7 +2855,7 @@ async function fixFlagged(c, flagged) {
   let out = "";
   try {
     const finish = await streamOR(
-      { model, stream: true, max_tokens: Math.max(2000, estTok(blocks) * 2 + (S.settings.think === "high" ? 6000 : 2500)), temperature: clampModelTemp(model, Math.min(getTemp(), 0.65)), ...extraParams(model, "gen", S.settings.think), messages: mkMsgs(model, system, null, user) },
+      { model, stream: true, max_tokens: replyRoom(model, Math.max(2000, estTok(blocks) * 2 + (S.settings.think === "high" ? 6000 : 2500))), temperature: clampModelTemp(model, Math.min(getTemp(), 0.65)), ...extraParams(model, "gen", S.settings.think), messages: mkMsgs(model, system, null, user) },
       key, fixCtrl.signal, dl => { out += dl; }
     );
     if (isCut(finish)) throw new Error(cutSay(finish) + " Your draft is unchanged.");
@@ -5084,6 +5143,7 @@ function waitOnline(signal, ms) {
 }
 async function fetchOR(body, key, signal) {
   body = fitClaude56(body);
+  if (isFixedTemp(body.model) && "temperature" in body) { body = { ...body }; delete body.temperature; }
   // Anthropic extended thinking rejects non-default temperature, so drop it when thinking is on.
   if (/^anthropic\//i.test(canonModel(body.model)) && body.reasoning && body.reasoning.effort !== "none" && "temperature" in body) {
     body = { ...body }; delete body.temperature;
@@ -5243,7 +5303,7 @@ async function runSelection(c, start, end, mode) {
   const postCtx = c.text.slice(end, Math.min(c.text.length, end + 1000));
   const ctx = buildContext(f, c, selText + " " + directives[mode], false, false, [povPara(c.text, start), start + selText.trimEnd().length]);
   const user = `CONTEXT BEFORE SELECTION:\n${preCtx || "(start of chapter)"}\n\nSELECTED PASSAGE TO TRANSFORM:\n${selText}\n\nCONTEXT AFTER SELECTION:\n${postCtx || "(end of chapter)"}\n\nTASK: ${directives[mode]}\nOutput ONLY the replacement text for the SELECTED PASSAGE, with no preamble, quotes, or commentary. Match the surrounding tense, POV, and seamlessly bridge the before/after context.${KNOW_NOW}`;
-  const maxTok = Math.max(1500, Math.round(estTok(selText) * 3));
+  const maxTok = replyRoom(model, Math.max(1500, Math.round(estTok(selText) * 3)));
   { const cg = await costGate(model, estTok(ctx.system) + estTok(user), Math.round(estTok(selText) * 1.5), 1, "This rewrite"); if (!cg.ok) return; }
   if (!live(f, c) || c.text.slice(start, end) !== selText) return setStatus("The text changed before sending, so nothing was rewritten. Select it again.");
   const origText = c.text, pre = c.text.slice(0, start), post = c.text.slice(end), pk = povKeep(c);
@@ -5337,7 +5397,7 @@ async function fixDraft(f, x, btn) {
   const target = seg !== null ? seg : orig;
   if (seg !== null) user = `Below are an editorial CRITIQUE and one PASSAGE from the chapter "${c.title}".\n\nTASK: Revise ONLY the PASSAGE to fix the points in the CRITIQUE that apply to it. Ignore points about other parts of the chapter.\n- Preserve what works. Keep the passage's tense, POV, and voice, and make it join seamlessly with the context before and after.\n- Output ONLY the revised passage, with no preamble, notes, or code fences. Do not include the context.\n\n${carry}CRITIQUE:\n${critique}\n\nCONTEXT BEFORE (do not output):\n${pre.slice(-1500) || "(start of chapter)"}\n\nPASSAGE:\n${seg}\n\nCONTEXT AFTER (do not output):\n${post.slice(0, 1000) || "(end of chapter)"}`;
   user += KNOW_NOW;
-  const maxTok = Math.max(seg !== null ? 3000 : 8000, Math.round(estTok(target) * 2.2) + (S.settings.think === "high" ? 8000 : 4000));
+  const maxTok = replyRoom(model, Math.max(seg !== null ? 3000 : 8000, Math.round(estTok(target) * 2.2) + (S.settings.think === "high" ? 8000 : 4000)));
   { const cg = await costGate(model, estTok(system) + estTok(user), Math.round(estTok(target) * 1.2), 1, "This revision"); if (!cg.ok) return; }
   setFix(new AbortController()); fixMsg = x;
   if (btn) { btn.innerHTML = FIX_STOP; btn.title = "Stop correcting"; }
@@ -5490,7 +5550,7 @@ function headKnown(c, head) {
    Gemini thinks by default. This is only a ceiling: nothing is paid for room that isn't used. */
 function genMax(want, model) {
   const th = S.settings.think, base = Math.round(want * 2) + (th === "high" ? 6000 : 2500);
-  const g = th !== "off" && /^google\//i.test(canonModel(model)) ? 4000 : 0; return th === "high" ? Math.max(base + g, Math.round(want * 9.5)) : base + g;
+  const g = th !== "off" && /^google\//i.test(canonModel(model)) ? 4000 : 0; return replyRoom(model, th === "high" ? Math.max(base + g, Math.round(want * 9.5)) : base + g);
 }
 const STOP = new Set(["the", "lady", "lord", "sir", "mrs", "miss", "dame", "king", "queen", "prince", "princess", "captain", "professor", "doctor", "old", "young", "little", "big"]);
 const TITLES = new Set("mr mrs ms miss mx dr doctor prof professor sir dame lady lord king queen prince princess emperor empress duke duchess baron baroness captain commander general colonel major lieutenant sergeant admiral agent officer detective inspector headmaster headmistress master mistress madam madame father mother brother sister uncle aunt president chancellor".split(" "));
@@ -6367,7 +6427,7 @@ function viewChat(m) {
   </div>
   <dialog id="cTuneBox" class="sheet" aria-labelledby="cTuneH"><div class="sheet-h"><h3 id="cTuneH" style="flex:1">Chat settings</h3><button class="g ib" id="cTuneX" type="button" aria-label="Close">${svg("close")}</button></div><div class="sheet-b tune-drawer">
     <section><h4 class="bgrp">Model</h4><select id="cmSel" aria-label="Chat model">${chatOpts.map(x => `<option value="${esc(x)}" ${!isCustom && x === curMod ? "selected" : ""}>${esc(modLabel(x))}</option>`).join("")}<option value="__custom__" ${isCustom ? "selected" : ""}>Custom model ID…</option></select><input id="cmCustom" placeholder="Enter model ID (e.g. ${esc(defChat())})" value="${esc(curMod)}" aria-label="Custom chat model ID"  ${isCustom ? "" : "hidden"}>
-      <div class="adv-g" style="margin:0"><div><label for="cThink">Thinking</label><select id="cThink" aria-label="Chat thinking effort">${THINK_OPTS.map(([v, l]) => `<option value="${v}" ${v === (S.settings.chatThink || "") ? "selected" : ""}>${l.replace("Thinking: ", "")}</option>`).join("")}</select></div><div title="Recommended for ${esc(curMod)}: ${defaultTempFor(curMod, "chat")}"><label for="ctmp">Temperature</label><input type="number" id="ctmp" min="0" max="2" step="0.05" inputmode="decimal" value="${getChatTemp()}" aria-label="Chat temperature (0 to 2)"></div></div></section>
+      <div class="adv-g" style="margin:0"><div><label for="cThink">Thinking</label><select id="cThink" aria-label="Chat thinking effort">${THINK_OPTS.map(([v, l]) => `<option value="${v}" ${v === (S.settings.chatThink || "") ? "selected" : ""}>${l.replace("Thinking: ", "")}</option>`).join("")}</select></div><div title="${esc(chatTempTitle(curMod))}"><label for="ctmp">Temperature</label><input type="number" id="ctmp" min="0" max="2" step="0.05" inputmode="decimal" value="${isFixedTemp(curMod) ? 1 : getChatTemp()}" ${isFixedTemp(curMod) ? "disabled" : ""} aria-label="Chat temperature (0 to 2)"></div></div></section>
     <section><h4 class="bgrp">What the AI sees</h4>
       <label class="ckl"><input type="checkbox" id="cch" ${S.settings.chatCh !== false ? "checked" : ""}><span>This chapter\u2019s text<small class="mute">Needed for critiques and line edits</small></span></label><label class="ckl"><input type="checkbox" id="cal" ${S.settings.chatAll === true ? "checked" : ""}><span>All chapter summaries<small class="mute">Not only the ones before this chapter</small></span></label><label class="ckl"><input type="checkbox" id="csrc" ${S.settings.chatSrc === true ? "checked" : ""}><span>Sources<small class="mute">Text you added under Bible, Story</small></span></label>
       <div class="mute" id="cctx" style="font-size:13px"></div></section>
@@ -6395,7 +6455,7 @@ function viewChat(m) {
   const applyChatRecTemp = modId => {
     const rec = defaultTempFor(modId, "chat");
     S.settings.chatTemp = rec;
-    if ($("ctmp")) { $("ctmp").value = rec; if ($("ctmp").parentElement) $("ctmp").parentElement.title = `Recommended for ${modId}: ${rec}`; }
+    if ($("ctmp")) { $("ctmp").value = rec; $("ctmp").disabled = isFixedTemp(modId); if ($("ctmp").parentElement) $("ctmp").parentElement.title = chatTempTitle(modId); }
   };
   $("cmSel").onchange = e => {
     if (e.target.value === "__custom__") { chatCustomMod = true; $("cmCustom").hidden = false; $("cmCustom").focus(); }
