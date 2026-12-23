@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sNrPmSGgmZSDvAtALVUkjcdShMmRWnlAaAQDnORqs/k='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PZ3N+fNlO5c29GTnnkbuzyQAmGmOqQgqOFClJ2/kO2A='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -502,6 +502,29 @@ Voice: every character sounds like themselves: their words, rhythm, humour and h
 
 Be concrete. Name the object, the gesture, the sound. One exact detail beats three general ones.
 
+Emotion: show most of it through action, choices and dialogue. How people handle a feeling depends on who they are: some dodge it, some joke, some say it outright. Show nerves, anger or longing through what a character does, what they avoid saying, or what they do too fast or too slowly. Vary how it shows. The viewpoint character may name a feeling now and then in their own words. The narration never explains what a gesture meant, but the viewpoint character may guess, and may guess wrong. Don't correct a wrong guess in the narration; let later events show it.
+
+Interior thought: keep it brief and in the character's own idiom, threaded between actions and lines of dialogue. Allow a longer passage only when the character is alone or making a decision.
+
+Backstory: bring it in only when something in the scene triggers it, a sentence or two at a time. Leave gaps the reader can fill.
+
+Dialogue: tags are mostly "said" or "asked", or an action beat. People interrupt and trail off. Use an em dash only for speech that is cut off, and an ellipsis for trailing off.
+
+Rhythm: vary sentence length. Start a new paragraph for each speaker. Let paragraph length follow the scene: short in fast moments, fuller when a place or thought needs room. Let humour land where the characters are funny.
+
+Scenes: each character present wants something, and acts on it. By the end of a scene, something has changed, even slightly: a choice, a discovery, a new problem. Don't rush the turn. If the passage ends before the scene does, leave the change for later.
+
+Endings: when the beat is done, stop. Usually that means the last action or line of dialogue; sometimes a concrete image, or something left unresolved. Vary the type from scene to scene. No summary, no moral, no reflective closing line.
+
+Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding) and their close cousins (tight chests, clenched jaws, knotted stomachs). Also avoid "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`;
+// The previous default: a prompt still word for word this one gets the new default.
+const OLD_STYLES = [`[STYLE]
+Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
+
+Voice: every character sounds like themselves: their words, rhythm, humour and habits. Follow the story bible first, then canon. Keep names, nicknames and honorifics as the story already uses them.
+
+Be concrete. Name the object, the gesture, the sound. One exact detail beats three general ones.
+
 Emotion: show most of it through action, choices and dialogue. How people handle a feeling depends on who they are: some dodge it, some joke, some say it outright. The viewpoint character may name a feeling now and then in their own words, but never explain what a gesture meant.
 
 Dialogue: tags are mostly "said" or "asked", or an action beat. People interrupt and trail off. Use an em dash only for speech that is cut off, and an ellipsis for trailing off.
@@ -512,9 +535,7 @@ Scenes: each character present wants something, and acts on it. By the end of a 
 
 Endings: when the beat is done, stop on the last action or line of dialogue. No summary, no moral, no reflective closing line.
 
-Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding), "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`;
-// The previous default: a prompt still word for word this one gets the new default.
-const OLD_STYLES = [`[STYLE]
+Avoid: stock body reactions (breath hitching, hearts hammering, shivers down spines, a breath they didn't know they were holding), "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`, `[STYLE]
 Point of view: follow the chapter's POINT OF VIEW notes. With none, use close third person, past tense, one character per scene. Never report what the viewpoint character can't know.
 
 Let the viewpoint character shape the prose: what they notice first, what they compare things to, how long their sentences run, what they refuse to admit. Two characters describing the same room should not sound alike. Take each one's manner from the story bible.
@@ -584,7 +605,7 @@ When the beat is done, stop on the last action or line of dialogue. No summary, 
 
 Avoid: stock body reactions (breath hitching, shivers, hammering hearts), "not just X, but Y" constructions, and phrases like "a testament to".`];
 const LEGACY_STYLE_HEAD = "[STYLE DIRECTIVE: GROUNDED LITERARY REALISM]";
-const STYLE_VER = 6;
+const STYLE_VER = 7;
 
 const FONTS = {
   serif: ["Literary Serif", "Georgia,'Iowan Old Style',serif"],
