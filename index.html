@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ORxaZYVIPiFYE2B02v19mxakK7Qbs9uoYXIuDp/99TM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yvzpXoAvSvlus0busNb59OyfoBeh46WXHRTMq+mv67w='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -102,6 +102,9 @@ button:focus-visible,[role=button]:focus-visible,input:focus-visible,select:focu
 .brow .bh{display:flex;align-items:center;gap:8px;min-width:0}.brow .bh .bn{flex:0 1 auto;min-width:0}.brow .bh>:not(.bn){flex:0 0 auto}
 .bpro{font-size:13px;color:var(--mute)}
 .sentd{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:4px;vertical-align:1px}.brow .sentd{margin:0}
+/* The handle that drags a row. Only the handle blocks scrolling, so the page still scrolls from anywhere else on the row. */
+button.dragh{flex:0 0 auto;align-self:stretch;display:flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-10px -6px -10px -12px;padding:0;border:0;border-radius:12px;background:none;color:var(--mute);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.brow.dragging{position:relative;z-index:5;border-color:var(--acc);box-shadow:0 6px 18px rgba(0,0,0,.25)}.brow.dragging .dragh{cursor:grabbing;color:var(--ink)}
 #ents .bp{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.45}
 #secs .bn{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
 .item .al{margin-top:8px}.otg details.more{margin-top:0}
@@ -467,6 +470,9 @@ const CHAT_MODELS = [
   "google/gemini-helium",
   "z-ai/glm-5.3-flash"
 ];
+const idLines = t => String(t || "").split("\n").map(x => x.trim()).filter(Boolean);
+// The starting chat list for settings saved before chat had its own: the chat models, any model the user added, and the one chat already uses if it is a listed one.
+const chatStart = (models, cur) => { const l = idLines(models); return [...new Set([...CHAT_MODELS, ...l.filter(x => !DEFAULT_MODELS.includes(x)), ...(l.includes(cur) || DEFAULT_MODELS.includes(cur) ? [cur] : [])])].join("\n"); };
 
 const canonModel = model => String(model || "").trim().toLowerCase();
 function defaultTempFor(model, mode = "gen") {
@@ -642,7 +648,7 @@ const TYPES = ["character", "weapon", "lore", "rule", "place", "plot"];
 const WEAPON_RULE = 'Use type "weapon" for a named or distinctive weapon, and say in its first sentence whose it is, then what it looks like, its forms and how it is used, as far as these are known. An ordinary unnamed weapon needs no entry.';
 const THINK_OPTS = [["", "Thinking: Default"], ["off", "Thinking: Off"], ["low", "Thinking: Low"], ["medium", "Thinking: Medium"], ["high", "Thinking: High"]];
 
-const ICONS = { xsend: "M12 16V4M7 9l5-5 5 5M4 20h16", xget: "M12 4v12M7 11l5 5 5-5M4 20h16",
+const ICONS = { grip: "M5 9h14M5 15h14", xsend: "M12 16V4M7 9l5-5 5 5M4 20h16", xget: "M12 4v12M7 11l5 5 5-5M4 20h16",
   up: "M12 19V5M5 12l7-7 7 7", close: "M6 6l12 12M18 6L6 18",
   refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5", undo: "M3 7v6h6M3.5 13a9 9 0 1 0 2.6-6.4L3 10", redo: "M21 7v6h-6M20.5 13a9 9 0 1 1-2.6-6.4L21 10",
   down: "M12 5v14M19 12l-7 7-7-7", expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
@@ -690,18 +696,19 @@ const apiBase = () => isNano() ? NANO_BASE : OR_BASE;
 function switchProv(to) {
   const s = S.settings;
   if ((to === "nano") === isNano()) return;
-  const live = { key: s.key, models: s.models, model: s.model, chatModel: s.chatModel }, st = s.stash || {};
+  const live = { key: s.key, models: s.models, model: s.model, chatModel: s.chatModel, chatModels: s.chatModels }, st = s.stash || {};
   s.key = st.key || "";
   s.models = (st.models || "").trim() ? st.models : DEFAULT_MODELS.join("\n");
   s.model = st.model || OR_MAIN;
   s.chatModel = st.chatModel || OR_CHAT;
+  s.chatModels = (st.chatModels || "").trim() ? st.chatModels : chatStart(s.models, s.chatModel);
   s.stash = live;
   if (to === "nano") s.prov = "nano"; else delete s.prov;
   credCache = null; priceMap = null; priceP = null;
   save(); render();
 }
 const defChat = () => OR_CHAT;
-const chatList = () => CHAT_MODELS;
+const chatList = () => { const l = idLines(S.settings.chatModels); return l.length ? l : CHAT_MODELS; };
 const currentModel = () => { const l = S.settings.models.split("\n").map(x => x.trim()).filter(Boolean), m = S.settings.model; return m && l.includes(m) ? m : (l[0] || m || ""); };
 const getTemp = () => {
   const t = parseFloat(S.settings.temp);
@@ -813,7 +820,7 @@ function migrateSettings(st) {
   delete st.alt;
   // prov is "nano" when NanoGPT is active; absent means OpenRouter. stash holds the other provider's key and model fields.
   if (st.prov !== "nano") delete st.prov;
-  if (st.stash && typeof st.stash === "object") ["key", "models", "model", "chatModel"].forEach(k => { if (typeof st.stash[k] !== "string") st.stash[k] = ""; else st.stash[k] = st.stash[k].split("\n").filter(x => !isDead(x.trim())).join("\n"); });
+  if (st.stash && typeof st.stash === "object") ["key", "models", "model", "chatModel", "chatModels"].forEach(k => { if (typeof st.stash[k] !== "string") st.stash[k] = ""; else st.stash[k] = st.stash[k].split("\n").filter(x => !isDead(x.trim())).join("\n"); });
   else delete st.stash;
   if (!st.chatModel || isDead(st.chatModel)) st.chatModel = OR_CHAT;
   if (st.model && isDead(st.model)) st.model = OR_MAIN;
@@ -821,6 +828,7 @@ function migrateSettings(st) {
     const cleaned = st.models.split("\n").map(x => x.trim()).filter(x => x && !isDead(x));
     st.models = (cleaned.length ? cleaned : DEFAULT_MODELS).join("\n");
   }
+  st.chatModels = idLines(st.chatModels).filter(x => !isDead(x)).join("\n") || chatStart(st.models, st.chatModel);
   if (st.styleV !== STYLE_VER) {
     const stale = t => !String(t || "").trim() || String(t).trim().startsWith(LEGACY_STYLE_HEAD) || OLD_STYLES.some(o => o.trim() === String(t).trim());
     if (stale(st.style)) st.style = DEFAULT_STYLE;
@@ -854,6 +862,7 @@ const promptName = p => p.title.trim() || genericTitle(promptList(), p);
 function mergeSettings(base, over) {
   const out = Object.assign({}, base, over);
   if (!Array.isArray(over.prompts) && typeof over.style === "string") { delete out.prompts; delete out.promptId; }
+  if (typeof over.models === "string" && typeof over.chatModels !== "string") delete out.chatModels;   // saved before chat had its own list: migrateSettings builds it from these models
   return out;
 }
 function load() {
@@ -862,7 +871,7 @@ function load() {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (d && d.fics) { d.settings = migrateSettings(Object.assign(def, d.settings || {})); return d; }
   } catch (e) {}
-  return { cur: null, settings: def, fics: [] };
+  return { cur: null, settings: migrateSettings(def), fics: [] };
 }
 
 let _st = null, ready = false, chQ = "", rev = 0, conflict = false, saved = new Map(), snaps = new Map(), snapSaved = new Map(), fxSaved = new Set();
@@ -1728,6 +1737,54 @@ function pickModels(have) {
     openDlg(d); load();
   });
 }
+// Lets the rows in box be reordered by their handles: drag, or arrow keys while a handle has focus. order(ids) saves the new order and redraws.
+const dragHandle = (id, name) => `<button class="dragh" type="button" data-id="${esc(id)}" aria-label="Move ${esc(name)}" title="Drag to reorder, or use the arrow keys">${svg("grip")}</button>`;
+function dragRows(box, order) {
+  const ids = () => [...box.querySelectorAll(".dragh")].map(h => h.dataset.id);
+  box.onkeydown = e => {
+    const h = e.target.closest(".dragh"), step = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0; if (!h || !step) return;
+    e.preventDefault();
+    const l = ids(), i = l.indexOf(h.dataset.id), to = i + step; if (to < 0 || to >= l.length) return;
+    l.splice(to, 0, l.splice(i, 1)[0]); order(l);
+    const n = box.querySelectorAll(".dragh")[to]; if (n) n.focus();
+    setStatus(`${prettyModel(l[to])} is now ${to + 1} of ${l.length}.`);
+  };
+  box.onpointerdown = e => {
+    const h = e.target.closest(".dragh"); if (!h || e.button || box.querySelector(".dragging")) return;
+    const row = h.closest(".brow"), sc = $("main"), off = e.clientY - row.getBoundingClientRect().top, was = ids().join("\n"); let y = e.clientY, raf = 0, on = true;
+    h.setPointerCapture(e.pointerId); row.classList.add("dragging"); sc.style.overflowAnchor = "none";
+    // The other rows move around the dragged one, which stays put in the page: taking it out would end the drag.
+    const place = () => {
+      row.style.transform = "";
+      for (;;) {
+        const a = row.getBoundingClientRect(), p = row.previousElementSibling, n = row.nextElementSibling, pr = p && p.getBoundingClientRect(), nr = n && n.getBoundingClientRect(), top = y - off;
+        if (pr && top < pr.top + pr.height / 2) row.after(p);
+        else if (nr && top + a.height > nr.top + nr.height / 2) row.before(n);
+        else { const b = box.getBoundingClientRect(); row.style.transform = `translateY(${Math.max(b.top - 8, Math.min(b.bottom - a.height + 8, top)) - a.top}px)`; return; }
+      }
+    };
+    // Near the top or bottom edge the page scrolls along, as long as there is more list that way.
+    const roll = () => {
+      if (!on) return;
+      if (!row.isConnected) return end(null);
+      const v = sc.getBoundingClientRect(), b = box.getBoundingClientRect(), up = v.top + 56 - y, dn = y - (v.bottom - 56);
+      const d = up > 0 && b.top < v.top + 8 ? -Math.min(12, 2 + up / 5) : dn > 0 && b.bottom > v.bottom - 8 ? Math.min(12, 2 + dn / 5) : 0;
+      if (d) { sc.scrollTop += d; place(); }
+      raf = requestAnimationFrame(roll);
+    };
+    const end = ev => {
+      if (!on) return; on = false; cancelAnimationFrame(raf);
+      h.onpointermove = h.onpointerup = h.onpointercancel = h.onlostpointercapture = null;
+      row.classList.remove("dragging"); row.style.transform = ""; sc.style.overflowAnchor = "";
+      if (!row.isConnected) return;
+      const l = ev && ev.type === "pointerup" ? ids() : was.split("\n");   // a drag the system interrupts changes nothing
+      if (l.join("\n") !== was || ids().join("\n") !== was) order(l);
+    };
+    h.onpointermove = ev => { y = ev.clientY; place(); };
+    h.onpointerup = h.onpointercancel = h.onlostpointercapture = end;
+    raf = requestAnimationFrame(roll);
+  };
+}
 // Open a dialog, named (and for questions, described) by its own heading and text so screen readers announce it.
 function openDlg(d) {
   const h = d.querySelector("h3"), p = d.querySelector(":scope > p");
@@ -1814,7 +1871,10 @@ function renderHeader() {
   updHeadStats();
   const labels = { write: "Write", chat: "Chat", chapters: "Chapters", bible: "Bible", settings: "Settings" };
   const IC = { write: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z", chat: "M7.9 20A9 9 0 1 0 4 16.1L2 22Z", chapters: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", bible: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z", settings: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" };
-  $("nav").innerHTML = Object.keys(labels).map(k => `<button data-t="${k}" aria-current="${k === tab}"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg><i class="nbad" aria-hidden="true"></i></span>${labels[k]}<span class="vh"></span></button>`).join("");
+  // Built once, then only the current tab changes: rebuilding it would drop the red dots until navBadNow puts them back, which shows as a flicker.
+  const nav = $("nav");
+  if (!nav.querySelector("[data-t]")) nav.innerHTML = Object.keys(labels).map(k => `<button data-t="${k}" aria-current="${k === tab}"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg><i class="nbad" aria-hidden="true"></i></span>${labels[k]}<span class="vh"></span></button>`).join("");
+  else nav.querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-current", String(b.dataset.t === tab)));
   drawNavBad();
 }
 // Chapters that hold the AI back: a summary that no longer matches its chapter, or an earlier chapter with no summary at all.
@@ -5554,7 +5614,7 @@ function normalize(d) {
   const ds = mergeSettings(cur, d.settings || {}); delete ds.baseUrl; delete ds.other;
   d.settings = migrateSettings(ds);
   d.settings.key = cur.key;   // backups never carry keys, so keep this device's
-  if (bNano !== (cur.prov === "nano")) ["models", "model", "chatModel"].forEach(k => { d.settings[k] = cur[k]; });   // the backup's model IDs belong to the other provider
+  if (bNano !== (cur.prov === "nano")) ["models", "model", "chatModel", "chatModels"].forEach(k => { d.settings[k] = cur[k]; });   // the backup's model IDs belong to the other provider
   if (cur.prov === "nano") d.settings.prov = "nano"; else delete d.settings.prov;
   if (cur.stash) d.settings.stash = cur.stash; else delete d.settings.stash;
   d.library = (Array.isArray(d.library) ? d.library : []).filter(x => x && typeof x.name === "string" && typeof x.text === "string").map(x => ({ id: x.id || uid(), type: TYPES.includes(x.type) ? x.type : "lore", name: x.name, aliases: String(x.aliases || ""), pin: !!x.pin, cs: !!x.cs, text: x.text, ...(voClean(x.voice) ? { voice: voClean(x.voice) } : {}), ...proOf(x), from: String(x.from || ""), at: +x.at || 0 }));
@@ -6509,7 +6569,8 @@ function viewChat(m) {
   chatFresh.forEach(x => { if (x !== chatLive && chatShown.has(x)) chatFresh.delete(x); });
   const f = fic(), models = S.settings.models.split("\n").map(x => x.trim()).filter(Boolean);
   const curMod = (S.settings.chatModel || defChat()).trim();
-  const chatOpts = [...new Set([...chatList(), ...models])];
+  // The chat list from Settings, plus the model in use if it is a known one that isn't on it.
+  const chatOpts = [...new Set([...chatList(), ...models.concat(DEFAULT_MODELS).filter(x => x === curMod)])];
   const isCustom = chatCustomMod || (curMod && !chatOpts.includes(curMod));
   const multi = f.chapters.length > 1;
   let c = curCh(f);
@@ -7068,13 +7129,14 @@ function viewSettings(m) {
   <input id="fsS" type="range" min="12" max="32" step="1" value="${getFs()}" style="padding:0">
   <p style="font-family:var(--ff);font-size:var(--fs,17px);line-height:1.75;margin:6px 0 0">The quick brown fox jumps over the <em>lazy</em> dog.</p>
   </details>
-  <details class="sec" data-k="models" ${secOpen("models")}><summary>Models<span class="hint" id="mHint">${s.models.split("\n").filter(x => x.trim()).length} models</span></summary>
-  <div class="row" style="margin:14px 0 4px"><label class="grow" style="margin:0">Your models</label><button class="b" id="addM" type="button">Add model</button></div>
+  <details class="sec" data-k="models" ${secOpen("models")}><summary>Models<span class="hint" id="mHint"></span></summary>
+  <div class="row" style="margin:14px 0 4px"><label class="grow" style="margin:0">Writing models</label><button class="b" id="addM" type="button" aria-label="Add writing model">Add model</button></div>
   <div id="mlist"></div>
-  <details class="more"><summary>Edit as text</summary>
-    <div class="row" style="margin:6px 0 4px"><label for="ml" class="grow" style="margin:0">One ID per line</label><button class="g" id="defM" type="button" style="padding:4px 10px;font-size:13px">Reset recommended models</button></div>
-    <textarea id="ml" rows="6">${esc(s.models)}</textarea>
-  </details>
+  <button class="g" id="defM" type="button" style="padding:4px 10px;font-size:13px;margin-top:6px">Reset writing models</button>
+  <div class="row" style="margin:22px 0 4px"><label class="grow" style="margin:0">Chat models</label><button class="b" id="addCM" type="button" aria-label="Add chat model">Add model</button></div>
+  <div class="mute" style="font-size:13px">The one in use also writes summaries and runs the checks. Pick it in Chat settings.</div>
+  <div id="cmlist"></div>
+  <button class="g" id="defCM" type="button" style="padding:4px 10px;font-size:13px;margin-top:6px">Reset chat models</button>
   </details>
   <details class="sec" data-k="prompts" ${secOpen("prompts")}><summary>Prompts<span class="hint" id="pHint"></span></summary>
   <div class="row" style="margin:14px 0 4px"><div class="mute grow">The prompt in use is sent with every generation and chat message. Style notes in the Bible are added after it.</div><button class="b" id="addP" type="button">New prompt</button></div>
@@ -7114,17 +7176,17 @@ function viewSettings(m) {
   const modelLines = () => s.models.split("\n").map(x => x.trim()).filter(Boolean);
   const drawMList = () => {
     const box = $("mlist"); if (!box) return;
-    const ids = modelLines(), h = $("mHint"); if (h) h.textContent = ids.length + " models";
+    const ids = modelLines(), h = $("mHint"); if (h) h.textContent = ids.length + " writing, " + chatList().length + " chat";
     box.innerHTML = ids.length ? "" : '<div class="empty">No models yet. Tap Add model.</div>';
     ids.forEach(id => {
       const c = MODEL_CATALOG.find(x => x.id === id), t = tierOf(id);
       const d = document.createElement("div"); d.className = "brow"; d.style.cursor = "default";
-      d.innerHTML = `<span class="bmain"><span class="bn">${esc(prettyModel(id))}</span><span class="bp">${esc(id)}${c && c.note ? " \u00b7 " + esc(c.note) : ""}</span></span><span class="bside">${t ? `<span class="bt on">${esc(t)}</span>` : ""}${id === s.model ? '<span class="bt">writing</span>' : ""}${id === s.chatModel ? '<span class="bt">chat</span>' : ""}</span><button class="g ib" type="button" aria-label="Remove ${esc(prettyModel(id))}">${svg("close")}</button>`;
-      d.querySelector("button").onclick = () => {
+      d.innerHTML = `${dragHandle(id, prettyModel(id))}<span class="bmain"><span class="bn">${esc(prettyModel(id))}</span><span class="bp">${esc(id)}${c && c.note ? " \u00b7 " + esc(c.note) : ""}</span></span><span class="bside">${t ? `<span class="bt on">${esc(t)}</span>` : ""}${id === s.model ? '<span class="bt">writing</span>' : ""}</span><button class="g ib" type="button" aria-label="Remove ${esc(prettyModel(id))}">${svg("close")}</button>`;
+      d.querySelector("button.ib").onclick = () => {
         const prev = s.models, prevModel = s.model, rest = ids.filter(x => x !== id);
         s.models = rest.join("\n"); if (s.model === id) s.model = rest[0] || "";
-        $("ml").value = s.models; save(); drawMList();
-        setStatus("Removed " + prettyModel(id) + ".", "info", { label: "Undo", fn: () => { s.models = prev; s.model = prevModel; if ($("ml")) $("ml").value = s.models; save(); if ($("mlist")) drawMList(); } });
+        save(); drawMList();
+        setStatus("Removed " + prettyModel(id) + ".", "info", { label: "Undo", fn: () => { s.models = prev; s.model = prevModel; save(); if ($("mlist")) drawMList(); } });
       };
       box.appendChild(d);
     });
@@ -7134,10 +7196,40 @@ function viewSettings(m) {
     if (!ids || !ids.length) return;
     s.models = have.concat(ids.filter(x => !have.includes(x))).join("\n");
     if (!s.model) s.model = modelLines()[0];
-    $("ml").value = s.models; save(); drawMList(); setStatus("Added " + ids.length + (ids.length === 1 ? " model." : " models."));
+    save(); drawMList(); setStatus("Added " + ids.length + (ids.length === 1 ? " model." : " models."));
   };
-  $("ml").oninput = e => { s.models = e.target.value; save(); drawMList(); };
   drawMList();
+  dragRows($("mlist"), l => { s.models = l.join("\n"); save(); drawMList(); });
+  const setChat = (list, model) => { s.chatModels = list.join("\n"); if (model !== s.chatModel) { s.chatModel = model; s.chatTemp = defaultTempFor(model, "chat"); } save(); drawCMList(); drawMList(); };
+  // Puts back the list, the model in use and its temperature.
+  const chatUndo = () => { const was = [s.chatModels, s.chatModel, s.chatTemp]; return { label: "Undo", fn: () => { [s.chatModels, s.chatModel, s.chatTemp] = was; save(); drawCMList(); drawMList(); } }; };
+  const drawCMList = () => {
+    const box = $("cmlist"); if (!box) return;
+    const ids = chatList(); box.innerHTML = "";
+    ids.forEach(id => {
+      const d = document.createElement("div"), t = tierOf(id); d.className = "brow"; d.style.cursor = "default";
+      d.innerHTML = `${dragHandle(id, prettyModel(id))}<span class="bmain"><span class="bn">${esc(prettyModel(id))}</span><span class="bp">${esc(id)}</span></span><span class="bside">${t ? `<span class="bt on">${esc(t)}</span>` : ""}${id === s.chatModel ? '<span class="bt">in use</span>' : ""}</span><button class="g ib" type="button" aria-label="Remove ${esc(prettyModel(id))} from chat">${svg("close")}</button>`;
+      d.querySelector("button.ib").onclick = () => {
+        const rest = ids.filter(x => x !== id), used = s.chatModel === id, undo = chatUndo();
+        if (!rest.length) return setStatus("Chat needs at least one model. Add another first.", "info");
+        setChat(rest, used ? rest[0] : s.chatModel);
+        setStatus("Removed " + prettyModel(id) + " from chat." + (used ? " Chat now uses " + prettyModel(rest[0]) + "." : ""), "info", undo);
+      };
+      box.appendChild(d);
+    });
+  };
+  $("addCM").onclick = async () => {
+    const have = chatList(), ids = await pickModels(have);
+    if (!ids || !ids.length) return;
+    setChat([...new Set([...have, ...ids])], s.chatModel); setStatus("Added " + ids.length + (ids.length === 1 ? " chat model." : " chat models."));
+  };
+  $("defCM").onclick = () => {
+    const undo = chatUndo(), gone = chatList().includes(s.chatModel) && !CHAT_MODELS.includes(s.chatModel);
+    setChat(CHAT_MODELS, gone ? OR_CHAT : s.chatModel);
+    setStatus("Chat models reset." + (gone ? " Chat now uses " + prettyModel(OR_CHAT) + "." : ""), "info", undo);
+  };
+  drawCMList();
+  dragRows($("cmlist"), l => setChat(l, s.chatModel));
   $("addP").onclick = () => {
     const l = promptList(), p = { id: uid(), title: "", text: "" };
     p.title = genericTitle(l, p); l.push(p); promptOpen = p.id; save(); drawPrompts();
@@ -7145,10 +7237,11 @@ function viewSettings(m) {
   };
   drawPrompts();
   $("defM").onclick = () => {
-    const dm = DEFAULT_MODELS;
+    const dm = DEFAULT_MODELS, was = [s.models, s.model, s.temp];
     s.models = dm.join("\n");
     if (!s.model || !dm.includes(s.model)) { s.model = OR_MAIN; s.temp = defaultTempFor(s.model, "gen"); }
-    $("ml").value = s.models; save(); drawMList(); setStatus("Updated to recommended active models.");
+    save(); drawMList();
+    setStatus("Writing models reset." + (s.model !== was[1] ? " Write now uses " + prettyModel(s.model) + "." : ""), "info", { label: "Undo", fn: () => { [s.models, s.model, s.temp] = was; save(); if ($("mlist")) drawMList(); } });
   };
   $("fsS").oninput = e => { s.fs = +e.target.value; $("fsSv").textContent = e.target.value; applyFs(); save(); };
   $("bkSnaps").onchange = e => { s.bkSnaps = e.target.checked; save(); };
