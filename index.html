@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yvzpXoAvSvlus0busNb59OyfoBeh46WXHRTMq+mv67w='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uAofHwLjE4/ma0lQ6u6114teNxSVeJEMCT28twS9Pvg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -2846,7 +2846,7 @@ function viewWrite(m) {
     // Close first, so what a tool opens (or copies, or focuses) isn't behind or inside the sheet.
     mn.addEventListener("click", e => { if (tapOutside(mn, e) || e.target.closest("button")) closeMenu(); }, true);
     mn.addEventListener("close", () => { if ($("more")) $("more").setAttribute("aria-expanded", "false"); }); }
-  setTimeout(() => { if ($("txt") === txt) updCtx(); }, 0); syncBusy(c.id); drawCands();
+  updCtx(); syncBusy(c.id); drawCands();   // before the first paint, or the warning line makes the layout jump
 }
 
 function syncBusy(id) {
