@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uAofHwLjE4/ma0lQ6u6114teNxSVeJEMCT28twS9Pvg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qXQEPFUURkXOzSdufsRgEJiN1Z7m7k85ynFyQDvwNsg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; manifest-src 'self'; worker-src 'self'; connect-src https://openrouter.ai https://nano-gpt.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f0e0" id="metaTheme">
 <title>Fic Workbench</title>
@@ -511,6 +511,29 @@ Voice: every character sounds like themselves: their words, rhythm, humour and h
 
 Be concrete. Name the object, the gesture, the sound. Prefer one exact detail to several general ones. Allow more when the character enters somewhere new or is paying close attention, and choose what this character would notice.
 
+Emotion: show most of it through action, choices and dialogue. How people handle a feeling depends on who they are: some dodge it, some joke, some say it outright. Show nerves, anger or longing through what a character does, what they avoid saying, or what they do too fast or too slowly. A reaction should belong to this person in this moment. If it would fit any character in any story, find theirs or leave it out. Vary how it shows. The viewpoint character may name a feeling now and then in their own words. The narration doesn't explain gestures; the viewpoint character can only guess.
+
+Interior thought: keep it brief and in the character's own idiom, threaded between actions and lines of dialogue. Allow a longer passage only when the character is alone or making a decision.
+
+Backstory: bring it in only when something in the scene triggers it, a sentence or two at a time. Leave gaps the reader can fill.
+
+Dialogue: tags are mostly "said" or "asked", or an action beat. How directly someone answers, and whether they interrupt or trail off, depends on who they are and what they want to hide. Use an em dash only for speech that is cut off, and an ellipsis for trailing off.
+
+Rhythm: vary sentence length. Start a new paragraph for each speaker. Let paragraph length follow the scene: short in fast moments, fuller when a place or thought needs room. Let humour land where the characters are funny.
+
+Scenes: the characters driving the scene each want something, and act on it. By the end of a scene, something has changed, even slightly: a choice, a discovery, a new problem. Don't rush the turn. If the passage ends before the scene does, leave the change for later.
+
+Endings: stop when the beat is done, without explaining what it meant.
+
+Avoid: "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`;
+// Previous defaults, newest first: a prompt still word for word one of these gets the new default.
+const OLD_STYLES = [`[STYLE]
+Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
+
+Voice: every character sounds like themselves: their words, rhythm, humour and habits. Follow the story bible first, then canon. Where the bible gives sample lines, match their sound without reusing them. Keep names, nicknames and honorifics as the story already uses them.
+
+Be concrete. Name the object, the gesture, the sound. Prefer one exact detail to several general ones. Allow more when the character enters somewhere new or is paying close attention, and choose what this character would notice.
+
 Emotion: show most of it through action, choices and dialogue. How people handle a feeling depends on who they are: some dodge it, some joke, some say it outright. Show nerves, anger or longing through what a character does, what they avoid saying, or what they do too fast or too slowly. When tempted by a stock body reaction, give the character something to do with an object or person in the scene. Vary how it shows. The viewpoint character may name a feeling now and then in their own words. The narration never explains what a gesture meant, but the viewpoint character may guess, and may guess wrong. Don't correct a wrong guess in the narration; let later events show it.
 
 Interior thought: keep it brief and in the character's own idiom, threaded between actions and lines of dialogue. Allow a longer passage only when the character is alone or making a decision.
@@ -525,9 +548,7 @@ Scenes: each character present wants something, and acts on it. By the end of a 
 
 Endings: when the beat is done, stop. Usually that means the last action or line of dialogue; sometimes something left unresolved. End on an image only if it changes what the reader knows. Vary the type from scene to scene. No summary, no moral, no reflective closing line.
 
-Avoid: clichéd body reactions involving breath, heartbeat, shivers, chest, jaw or stomach (plain physical facts are fine: someone out of breath from the stairs, a jaw sore from the dentist). Also avoid "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`;
-// Previous defaults, newest first: a prompt still word for word one of these gets the new default.
-const OLD_STYLES = [`[STYLE]
+Avoid: clichéd body reactions involving breath, heartbeat, shivers, chest, jaw or stomach (plain physical facts are fine: someone out of breath from the stairs, a jaw sore from the dentist). Also avoid "not X, but Y" and "It wasn't X. It was Y." constructions, strings of three adjectives, "a testament to", "something shifted", and one-word paragraphs for drama.`, `[STYLE]
 Point of view: follow the POINT OF VIEW notes for the chapter. With none, write close third person, past tense, inside one character's head: what they notice, want and misread. Never report what the viewpoint character can't know.
 
 Voice: every character sounds like themselves: their words, rhythm, humour and habits. Follow the story bible first, then canon. Keep names, nicknames and honorifics as the story already uses them.
@@ -635,7 +656,7 @@ When the beat is done, stop on the last action or line of dialogue. No summary, 
 
 Avoid: stock body reactions (breath hitching, shivers, hammering hearts), "not just X, but Y" constructions, and phrases like "a testament to".`];
 const LEGACY_STYLE_HEAD = "[STYLE DIRECTIVE: GROUNDED LITERARY REALISM]";
-const STYLE_VER = 8;
+const STYLE_VER = 9;
 
 const FONTS = {
   serif: ["Literary Serif", "Georgia,'Iowan Old Style',serif"],
@@ -2933,27 +2954,53 @@ async function costGate(model, inTok, outTok, n, what, seen = null) {
   return { ok: true, txt };
 }
 /* ---------- Local slop scanner ---------- */
+// Body reactions are matched as body part + stock verb, in any tense and with a few words between ("her pulse was already racing"). BODY_OWN keeps out other senses, such as the heart of a city.
+const BODY_OWN = String.raw`\b(?:his|her|their|my|your|its|\w+'s)\s+(?:own\s+|\w+ing\s+)?`, BODY_GAP = String.raw`(?:\s+(?:had|has|have|was|were|is|are|began to|started to|seemed to|still|already|suddenly|just|all but|\w+ly)){0,3}\s+`;
+const bodyRx = (part, verbs, nouns) => [new RegExp(BODY_OWN + `(?:${part})` + BODY_GAP + `(?:${verbs})\\b`, "gi")].concat(nouns ? [new RegExp(BODY_OWN + `(?:${part})` + String.raw`\s+(?:gave|did|made|performed|took)\s+(?:a|an|one|another|its|that)\s+(?:[\w-]+\s+){0,3}?` + `(?:${nouns})\\b`, "gi")] : []);
 const SLOP = [
-  { label: "em dashes", rx: [/\u2014|\s--\s/g] },
+  { label: "em dashes", rx: [/\u2014(?!["'\u201d\u00bb])|\s--\s/g] },
   { label: "not X but Y", rx: [
     /\bnot\s+(?:just|only|merely|simply)\s+[^.!?\n]{1,60}?\bbut\b/gi,
     /\bnot\s+[^.,;!?\n]{1,40},\s+but\s+(?!(?:I|he|she|it|we|they|you|there)\b)/gi,
     /\b(?:wasn't|isn't|weren't|aren't|was not|is not)\s+[^.;!?\n]{1,40}[;\u2014]\s*(?:it|he|she|they|this|that)\s+(?:was|is|were)\b/gi
   ] },
+  { label: "body reactions", rx: [
+    // With no owner word in front: "the breath hitched", "Heart pounding, she ran", "a hitch in her breath", "she breathed in, hitching".
+    /\bbreath(?:ing)?\s+(?:\w+ly\s+)?(?:hitch(?:ed|es|ing)?|caught|catching|snagged|snagging|stuttered|stuttering|shuddered|shuddering)\b/gi,
+    /\bheart\s+(?:\w+ly\s+)?(?:hammer|pound|rac|skipp|clench|stutter|thunder|leap)(?:ed|ing|t)\b/gi,
+    /\bjaw\s+(?:\w+ly\s+)?(?:clench|tighten|tick)(?:ed|ing)\b/gi,
+    /\b(?:hitch|catch|stutter|shudder|snag)\s+(?:in|of|to)\s+(?:his|her|their|my|your|the|\w+'s)\s+(?:\w+\s+)?breath(?:ing)?\b/gi,
+    /\b(?:breath(?:e[ds]?|ing)?|inhal(?:e[ds]?|ing)|exhal(?:e[ds]?|ing))\b[^.!?\n]{0,30}\bhitch(?:ed|es|ing)?\b(?!\s+(?:up|a|an|his|her|their|my|your|the)\b)/gi,
+    ...bodyRx("breath|breathing", "hitch(?:ed|es|ing)?|caught|catch(?:es|ing)?|snagg?(?:ed|s|ing)?|stutter(?:ed|s|ing)?|falter(?:ed|s|ing)?|stall(?:ed|s|ing)?|shudder(?:ed|s|ing)?", "hitch|catch|stutter|shudder"),
+    ...bodyRx("heart|heartbeat|pulse", "hammer(?:ed|s|ing)?|pound(?:ed|s|ing)?|rac(?:ed|es|ing)|skipp(?:ed|ing)|skips|clench(?:ed|es|ing)?|stutter(?:ed|s|ing)?|thunder(?:ed|s|ing)?|leap(?:t|ed|s|ing)?|lurch(?:ed|es|ing)?|flutter(?:ed|s|ing)?|thudd(?:ed|ing)|thuds|jump(?:ed|s|ing)?|quicken(?:ed|s|ing)?|kick(?:ed|s|ing)?|sank|sinks|sinking|swell(?:ed|s|ing)?|squeez(?:ed|es|ing)|twist(?:ed|s|ing)?|seiz(?:ed|es|ing)|spik(?:ed|es|ing)", "lurch|leap|thud|thump|flutter|skip|jump|kick|stutter|squeeze|twist|flip|somersault"),
+    ...bodyRx("stomach|gut|guts|belly|insides", "dropp(?:ed|ing)|drops|twist(?:ed|s|ing)?|knott(?:ed|ing)|knots|flipp(?:ed|ing)|flips|churn(?:ed|s|ing)?|clench(?:ed|es|ing)?|lurch(?:ed|es|ing)?|turn(?:ed|s|ing)?|roll(?:ed|s|ing)?|flutter(?:ed|s|ing)?|tighten(?:ed|s|ing)?|plummet(?:ed|s|ing)?|sank|sinks|sinking|fell", "flip|lurch|drop|twist|roll|flutter|turn|somersault"),
+    ...bodyRx("chest|throat", "tighten(?:ed|s|ing)?|tight|constrict(?:ed|s|ing)?|clench(?:ed|es|ing)?|clos(?:ed|es|ing)(?!\\s+(?:his|her|their|my|the|a)\\b)|squeez(?:ed|es|ing)|seiz(?:ed|es|ing)|ach(?:ed|es|ing)", "squeeze|twist"),
+    ...bodyRx("jaw", "clench(?:ed|es|ing)?|tighten(?:ed|s|ing)?|tight|tick(?:ed|s|ing)?|set|work(?:ed|s|ing)|flex(?:ed|es|ing)?|tens(?:ed|es|ing)|lock(?:ed|s|ing)?", "tick|twitch"),
+    /\b(?:clench|unclench|tighten|grit|gritt|set)(?:ed|ing|s)?\s+(?:his|her|their|my|your)\s+(?:jaw|teeth)\b/gi,
+    /\bmuscles?\s+(?:\w+\s+){0,3}?in\s+(?:his|her|their|my|your)\s+(?:jaw|cheek)\b/gi,
+    /\b(?:held|holding|holds)\s+(?:his|her|their|my|your)\s+breath\b/gi,
+    /\bbreath\s+(?:that\s+)?(?:he|she|they|I|you)\s+(?:didn't|hadn't|did not|had not|wasn't|weren't)\s+(?:even\s+)?(?:know|known|reali[sz]ed?|aware|notice[d]?)\b/gi,
+    /\b(?:let(?:ting|s)?\s+out|releas(?:ed|es|ing)|exhal(?:ed|es|ing)|dr[ae]w(?:ing|s)?|suck(?:ed|s|ing)?\s+in|took|takes|taking)\s+(?:a|another)\s+(?:(?:long|slow|deep|shaky|shaking|shuddering|sharp|ragged|steadying|trembling|quiet|small|unsteady),?\s+){1,2}breath\b/gi, /\blet out a breath\b/gi,
+    /\b(?:shivers?|chills?|jolts?|tremors?)\s+(?:\w+ly\s+)?(?:ran|runs|running|raced|crawled|went|shot|slid|skittered|traveled|travelled|rippled)\s+(?:down|up|through|along|over|across)\b/gi, /\bsent\s+(?:a\s+|an\s+)?(?:\w+\s+)?(?:shivers?|chills?|jolts?|tremors?)\b/gi,
+    /\b(?:down|up)\s+(?:his|her|their|my|your)\s+spine\b/gi,
+    /\b(?:blood|veins)\s+(?:ran|runs|went|turned|turns)\s+(?:to\s+)?(?:cold|ice)\b/gi,
+    /\bhairs?\s+(?:on|at|along)\s+(?:the\s+(?:back|nape)\s+of\s+)?(?:his|her|their|my|your)\s+(?:neck|nape|arms?)\s+(?:\w+\s+){0,2}?(?:stood|rose|prickled|lifted|standing|rising)\b/gi,
+    /\b(?:knot|pit|lump|weight|tightness|ache|butterflies|flutter)\s+(?:\w+\s+){0,2}?(?:in|of|behind|at)\s+(?:the\s+(?:pit|back|base)\s+of\s+)?(?:his|her|their|my|your)\s+(?:stomach|gut|belly|chest|throat|ribs)\b/gi,
+    /\b(?:heat|warmth|colou?r|a (?:blush|flush))\s+(?:\w+ly\s+)?(?:crept|creeping|creeps|rushed|flooded|rose|climbed|bloomed|spread|crawled)\s+(?:up|to|into|in|across|through|over|on)\s+(?:his|her|their|my|your)\s+(?:neck|cheeks?|face|ears?|chest)\b/gi,
+    /\b(?:fingers|hands?|fists?)\s+(?:\w+ly\s+)?(?:curled|balled|clenched|curling|balling|clenching)\s+(?:in)?to\s+(?:tight\s+)?fists?\b/gi,
+    /\b(?:finger)?nails\s+(?:\w+\s+)?(?:dug|digging|bit|biting)\s+(?:\w+\s+)?into\s+(?:his|her|their|my|your|the)\s+palms?\b/gi,
+    /\bknuckles\s+(?:whitened|whitening|(?:went|turned|going|turning|were|gone)\s+(?:bone[- ])?white)\b/gi, /\bwhite[- ]knuckled\b/gi,
+    /\bsquar(?:ed|ing) (?:his|her|their|my|your) shoulders\b/gi, /\bswallow(?:ed|s|ing)? (?:hard|thickly)\b/gi
+  ] },
   { label: "stock phrases", rx: [
-    /\bbreath (?:hitched|caught)\b/gi, /\bheld (?:his|her|their) breath\b/gi,
-    /\bbreath (?:he|she|they) (?:didn't|hadn't|did not|had not) (?:know|realized?)\b/gi,
-    /\bheart (?:hammered|pounded|raced|skipped|clenched|stuttered|thundered|leapt|leaped)\b/gi,
-    /\b(?:shivers?|chills?) (?:ran|raced|crawled|went) (?:down|up)\b/gi, /\bsent (?:a )?(?:shivers?|chills?)\b/gi,
     /\ba testament to\b/gi, /\bcould(?:n't| not) help but\b/gi, /\bghost of a smile\b/gi,
     /\bhung (?:heavy )?in the air\b/gi, /\b(?:silence|tension) (?:stretched|hung|settled|thickened)\b/gi,
     /\bsomething (?:shifted|stirred|flickered|snapped) (?:in|behind|between)\b/gi,
     /\bpalpable\b/gi, /\btapestry\b/gi, /\borbs\b/gi, /\belectricity (?:crackled|shot|ran)\b/gi,
-    /\bknuckles (?:whitened|went white|turned white)\b/gi, /\bjaw (?:clenched|tightened|ticked)\b/gi,
-    /\bsquared (?:his|her|their) shoulders\b/gi, /\bsteeled (?:himself|herself|themselves)\b/gi,
+    /\bsteeled (?:himself|herself|themselves)\b/gi,
     /\bbarely above a whisper\b/gi, /\bsmile tugged at\b/gi, /\beyes (?:glinted|gleamed|sparkled|glittered)\b/gi,
     /\bfor a long moment\b/gi, /\btime (?:seemed to )?(?:slow|stop|stood still)\b/gi,
-    /\bthe weight of (?:the|his|her|their|it)\b/gi, /\blet out a breath\b/gi
+    /\bthe weight of (?:the|his|her|their|it)\b/gi
   ] }
 ];
 function slopFind(text, extra) {
@@ -2964,7 +3011,11 @@ function slopFind(text, extra) {
     const p = parts[2 * k], hits = [];
     if (!p.trim()) continue;
     sets.forEach(g => g.rx.forEach(r => { for (const m of p.matchAll(r)) if (m[0]) hits.push({ s: m.index, e: m.index + m[0].length, label: g.label }); }));
-    if (hits.length) { hits.sort((a, b) => a.s - b.s || b.e - a.e); flagged.push({ k: k + 1, p, hits }); }
+    if (hits.length) {
+      hits.sort((a, b) => a.s - b.s || b.e - a.e);
+      const one = []; let end = -1; hits.forEach(h => { if (h.s >= end) { one.push(h); end = h.e; } });   // two patterns on the same words count once
+      flagged.push({ k: k + 1, p, hits: one });
+    }
   }
   return { parts, flagged };
 }
@@ -3003,7 +3054,7 @@ async function fixFlagged(c, flagged) {
   const ctx = buildContext(f, c, use.map(rawP).join(" ").slice(0, 3000), false, false, [0, orig.length]);
   const system = ctx.system + "\n\nEDITING MODE: You are a fiction line-editor removing AI-sounding tells while keeping the author's story and voice intact.";
   const blocks = use.map(g => `[P${g.k}] (flagged: ${[...new Set(g.hits.map(h => g.p.slice(h.s, h.e).trim()))].slice(0, 8).map(t => JSON.stringify(t)).join(", ")})\n${rawP(g).trim()}`).join("\n\n");
-  const user = `Each paragraph below was flagged by an automated scan for AI-sounding tells.\n\nTASK: Rewrite only the flagged parts. Split em-dash sentences into separate sentences (use no em dashes at all). Replace stock phrases with a specific concrete action or detail, or cut them. Rewrite "not X but Y" constructions as a direct statement. Keep the meaning, events, dialogue content, POV, tense, voice, and length close to the original, and leave everything unflagged untouched.\n\nOutput every paragraph in the same order. Start each with its marker on its own line, like [P4], followed by the revised paragraph. No other text.\n\n${blocks}`;
+  const user = `Each paragraph below was flagged by an automated scan for AI-sounding tells.\n\nTASK: Rewrite only the flagged parts. Split em-dash sentences into separate sentences (the only em dash to keep is one that cuts off speech, right before the closing quotation mark). Cut stock phrases, or say the plain thing they stand for. For a stock body reaction, ask whether it would fit any character in any story. If so, cut it when the lines around it already show the feeling; otherwise put in something only this person would do, say or notice here. Do not trade it for another body reaction or for fiddling with a nearby object. If it is a plain physical fact, such as an injury, illness or being out of breath from running, leave it as it is. Rewrite "not X but Y" constructions as a direct statement. Keep the meaning, events, dialogue content, POV, tense, voice, and length close to the original, and leave everything unflagged untouched.\n\nOutput every paragraph in the same order. Start each with its marker on its own line, like [P4], followed by the revised paragraph. No other text.\n\n${blocks}`;
   const cg = await costGate(model, estTok(system) + estTok(user), Math.round(estTok(blocks) * 1.1), 1, "This cleanup");
   if (!cg.ok) return;
   setFix(new AbortController());
